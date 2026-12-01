@@ -142,6 +142,7 @@ export default {
   setVideos: 'Видео в чате',
   video: 'Видео',
   voiceMsg: 'Голосовое сообщение',
+  incomingCall: 'входящий вызов',
   close: 'Закрыть',
   save: 'Сохранить',
 

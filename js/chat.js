@@ -19,6 +19,11 @@ const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '😱', '🔥', '�
 export const carryKey = (series, episode) => `carry|${series.toLowerCase()}|${episode}`;
 
 export async function openChat(root, rec, { onExit, onNext }) {
+  // при выходе из чата убрать звонок и остановить голоса
+  document.querySelectorAll('.call-banner').forEach((el) => el.remove());
+  { const ex = onExit, nx = onNext;
+    onExit = (...a) => { hideCall(); stopVoice(); return ex && ex(...a); };
+    onNext = nx && ((...a) => { hideCall(); stopVoice(); return nx(...a); }); }
   const { story, resolve } = rec;
   let saved = null;
   try { saved = await db.get('progress', rec.id); } catch (e) { /* нет сохранения */ }
@@ -835,8 +840,43 @@ export async function openChat(root, rec, { onExit, onNext }) {
   }
 
 
+  // ---------- Входящий звонок ([звонок Мама ❤️ · 1986]) ----------
+  // Плашка сверху, как на iPhone: кружок с буквой, имя, номер, красная и зелёная трубки.
+  // Пока висит – телефон вибрирует. Кнопки = выбор: 1-й вариант – взять, 2-й – отклонить.
+  let callEl = null, callTimer = null;
+  const PHONE_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>';
+  function hideCall() {
+    clearInterval(callTimer); callTimer = null;
+    if (callEl) { const el = callEl; callEl = null; el.classList.add('out'); setTimeout(() => el.remove(), 350); }
+  }
+  function showCall(call, choice) {
+    if (callEl) return;
+    const icon = (cls) => { const s = h('span', { class: 'cb-ico ' + cls }); s.innerHTML = PHONE_SVG; return s; };
+    const first = [...String(call.name || '?').replace(/[^\p{L}\p{N}]/gu, '')][0] || '?';
+    const btn = (i, cls, label) => h('button', { type: 'button', class: 'cb-btn ' + cls, 'aria-label': label,
+      onclick: (e) => { e.stopPropagation(); choose(i); } }, icon(cls));
+    callEl = h('div', { class: 'call-banner' },
+      h('div', { class: 'cb-ava' }, first.toUpperCase()),
+      h('div', { class: 'cb-info' },
+        h('div', { class: 'cb-name' }, emo(call.name || '')),
+        h('div', { class: 'cb-num' }, call.number ? call.number : t('incomingCall')),
+        h('div', { class: 'cb-sub' }, t('incomingCall'))),
+      choice.options[1] ? btn(1, 'decline', choice.options[1].label) : null,
+      btn(0, 'accept', choice.options[0].label));
+    document.body.append(callEl);
+    const ring = () => { vibrate([500, 250, 500]); play('вибрация'); callEl && callEl.classList.remove('buzz'); void callEl?.offsetWidth; callEl && callEl.classList.add('buzz'); };
+    ring();
+    callTimer = setInterval(ring, 2200);
+  }
+
   function renderBottom() {
     const choice = engine.currentChoice();
+    if (!(choice && engine.state.call && !isFresh())) hideCall();
+    if (choice && engine.state.call && !isFresh()) {
+      showCall(engine.state.call, choice);
+      bottom.replaceChildren(h('div', { class: 'choices choice-zone call-wait' }, h('div', { class: 'call-hint' }, '📞 ' + t('incomingCall') + '…')));
+      return;
+    }
     if (isFresh()) {
       bottom.replaceChildren(h('div', { class: 'start-zone' },
         h('button', { class: 'start-btn', type: 'button', onclick: startStory }, t('start'))));

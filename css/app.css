@@ -720,3 +720,27 @@ button.back-to-choices svg { width: 24px; height: 24px; }
 .spoiler.must-open, .photo-spoiler.must-open { animation: must-open .7s ease-in-out 2; }
 @keyframes must-open { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 80, 90, 0); transform: none; }
   40% { box-shadow: 0 0 0 4px rgba(255, 80, 90, .55); transform: scale(1.04); } }
+
+/* Входящий звонок сверху, как на iPhone */
+.call-banner { position: fixed; z-index: 60; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 8px; right: 8px; margin: 0 auto; max-width: 460px;
+  display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 26px;
+  background: rgba(28, 28, 30, .94); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .55); color: #fff; animation: cb-in .45s cubic-bezier(.2, .9, .2, 1) both; }
+.call-banner.out { animation: cb-out .3s ease-in both; }
+.call-banner.buzz { animation: cb-buzz .5s linear; }
+@keyframes cb-in { from { transform: translateY(-140%); } to { transform: none; } }
+@keyframes cb-out { to { transform: translateY(-140%); opacity: 0; } }
+@keyframes cb-buzz { 0%, 100% { transform: none; } 10%, 30%, 50%, 70% { transform: translateX(-3px) rotate(-.4deg); } 20%, 40%, 60%, 80% { transform: translateX(3px) rotate(.4deg); } }
+.cb-ava { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(#a5a5ad, #6e6e76); font-size: 22px; font-weight: 600; }
+.cb-info { flex: 1; min-width: 0; }
+.cb-name { font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-num { font-size: 16px; font-weight: 500; letter-spacing: .06em; color: #fff; opacity: .95; }
+.cb-sub { font-size: 12px; opacity: .6; }
+.cb-btn { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #fff; cursor: pointer; }
+.cb-btn.decline { background: #ff3b30; }
+.cb-btn.decline .cb-ico svg { transform: rotate(135deg); }
+.cb-btn.accept { background: #34c759; animation: cb-pulse 1.4s ease-in-out infinite; }
+@keyframes cb-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(52, 199, 89, .55); } 50% { box-shadow: 0 0 0 9px rgba(52, 199, 89, 0); } }
+.cb-ico { display: grid; place-items: center; }
+.call-hint { text-align: center; padding: 14px; opacity: .7; }

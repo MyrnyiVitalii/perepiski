@@ -76,7 +76,7 @@ export class Engine {
       scene: s.scene, index: s.index, flags: { ...s.flags }, trust: { ...s.trust },
       time: s.time, nextTyping: s.nextTyping, logLen: s.log.length,
       atChoice: s.atChoice, ended: s.ended, seq: s.seq, bg: s.bg || '', pinned: s.pinned ?? null,
-      composing: s.composing ?? null,
+      composing: s.composing ?? null, call: s.call || null,
     });
     if (this.snapshots.length > MAX_SNAPSHOTS) this.snapshots.shift();
   }
@@ -86,7 +86,7 @@ export class Engine {
     Object.assign(s, {
       scene: snap.scene, index: snap.index, flags: { ...snap.flags }, trust: { ...snap.trust },
       time: snap.time, nextTyping: snap.nextTyping, atChoice: snap.atChoice, ended: snap.ended, seq: snap.seq,
-      bg: snap.bg || '', pinned: snap.pinned ?? null, composing: snap.composing ?? null,
+      bg: snap.bg || '', pinned: snap.pinned ?? null, composing: snap.composing ?? null, call: snap.call || null,
     });
     s.log.length = snap.logLen;
   }
@@ -168,6 +168,7 @@ export class Engine {
       case 'effect': ctx.effects.push(node.name); return 'next';
       case 'vibrate': ctx.vibro.push(node.pattern); return 'next';
       case 'bg': s.bg = node.file; ctx.bgChanged = true; return 'next';
+      case 'call': s.call = { name: node.name, number: node.number }; return 'next';
       case 'transition': ctx.transition = node.text; return 'next';
       // Очистка ленты: метка в журнале, всё до неё больше не рисуется (откат назад её убирает)
       case 'clear': s.log.push(this.makeItem({ t: 'clear' })); s.pinned = null; ctx.cleared = true; return 'next';
@@ -310,6 +311,7 @@ export class Engine {
     for (const tr of opt.trust) this.applyTrust(tr.who, tr.delta, ctx);
     for (const f of opt.flags) this.state.flags[f] = true;
     this.state.atChoice = false;
+    this.state.call = null;
     this.goto(opt.target);
     return ctx;
   }
