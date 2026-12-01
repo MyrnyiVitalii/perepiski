@@ -330,6 +330,59 @@ export async function openChat(root, rec, { onExit, onNext }) {
     return box;
   }
 
+  // ---------- Голос снаружи ----------
+  // То, что герои слышат за дверью, за окном, в трубке: не пузырь, а карточка посередине.
+  // Сверху – откуда («🚪 За дверью») и чей голос, ниже – «волна» и текст в кавычках.
+  // При появлении звук играет сам (если звук в приложении включён), текст проявляется вместе со звуком; нажатие – ещё раз.
+  function outVoiceEl(item, animate) {
+    const [where, ...whoParts] = String(item.label || '').split(/\s+·\s+/);
+    const bars = [];
+    for (let i = 0; i < 28; i++) bars.push(h('i', { style: { animationDelay: (-(i * 137) % 900) + 'ms' } }));
+    const textEl = h('div', { class: 'ov-text' });
+    const full = emo(String(item.text || ''));
+    const box = h('div', { class: 'outvoice' + (animate ? ' new' : '') },
+      h('div', { class: 'ov-where' }, emo(where || '')),
+      whoParts.length ? h('div', { class: 'ov-who' }, emo(whoParts.join(' · '))) : null,
+      h('div', { class: 'ov-wave' }, ...bars),
+      textEl);
+    const url = item.file ? resolve(item.file) : '';
+    const a = url ? new Audio(url) : null;
+    let timer = null;
+    const typeOut = (ms) => {
+      clearInterval(timer);
+      const chars = [...full];
+      if (!animate || chars.length === 0) { textEl.textContent = '«' + full + '»'; return; }
+      let i = 0;
+      const step = Math.max(18, Math.min(90, ms / chars.length));
+      textEl.textContent = '«';
+      timer = setInterval(() => {
+        i += 1;
+        textEl.textContent = '«' + chars.slice(0, i).join('') + (i >= chars.length ? '»' : '');
+        if (i >= chars.length) clearInterval(timer);
+        if (nearBottom()) scrollDown(false);
+      }, step);
+    };
+    const playIt = () => {
+      if (!a) return Promise.resolve(false);
+      stopVoice();
+      a.currentTime = 0;
+      a.volume = Math.min(1, Math.max(0, (settings.volume ?? 80) / 100));
+      return a.play().then(() => {
+        box.classList.add('playing');
+        voicePlaying = { stop: () => { a.pause(); box.classList.remove('playing'); } };
+        return true;
+      }).catch(() => false);
+    };
+    if (a) a.addEventListener('ended', () => { box.classList.remove('playing'); });
+    if (!animate) { textEl.textContent = '«' + full + '»'; }
+    else if (a && settings.sound) {
+      const go = () => playIt().then((ok) => typeOut(ok && a.duration ? a.duration * 1000 * 0.92 : full.length * 45));
+      if (a.readyState >= 1) go(); else { a.addEventListener('loadedmetadata', go, { once: true }); a.addEventListener('error', () => typeOut(full.length * 45), { once: true }); }
+    } else typeOut(full.length * 45);
+    box.addEventListener('click', (e) => { e.stopPropagation(); if (a) { if (!a.paused) stopVoice(); else playIt(); } });
+    return box;
+  }
+
   function renderItem(item, prev, next, read, animate) {
     if (hiddenBySettings(item)) return null;
     // Фото или видео выключены, но есть подпись – показываем только подпись
@@ -339,6 +392,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
     if (item.t === 'date' || item.t === 'system') {
       return h('div', { class: 'sys' + (animate ? ' new' : '') }, rich(item.text));
     }
+    if (item.t === 'voice') return outVoiceEl(item, animate);
     if (item.t === 'end') {
       const isEpisode = !!story.series;
       return h('div', { class: 'endcard' },
@@ -838,7 +892,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
         const sc = story.scenes[engine.state.scene];
         let k = engine.state.index;
         let cut = false; // впереди затемнение – тоже пауза длиннее
-        while (sc && k < sc.items.length && !['msg', 'date', 'system', 'choice', 'jump', 'end'].includes(sc.items[k].t)) { if (sc.items[k].t === 'transition') cut = true; k++; }
+        while (sc && k < sc.items.length && !['msg', 'date', 'system', 'voice', 'choice', 'jump', 'end'].includes(sc.items[k].t)) { if (sc.items[k].t === 'transition') cut = true; k++; }
         const sceneEnds = cut || !sc || k >= sc.items.length || sc.items[k].t === 'jump';
         // хук кончился: дальше затемнение – ждём нажатия, чтобы успеть дочитать (просьба Виталика 28.11.2026)
         if (sceneEnds) break;

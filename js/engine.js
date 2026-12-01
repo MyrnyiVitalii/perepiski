@@ -209,6 +209,8 @@ export class Engine {
         return this.makeItem({ t: 'date', text: node.text });
       case 'system':
         return this.makeItem({ t: 'system', text: node.text });
+      case 'voice':
+        return this.makeItem({ t: 'voice', label: node.label, file: node.file, text: node.text });
       case 'end':
         s.ended = node.title || '';
         return this.makeItem({ t: 'end', title: node.title || '' });

@@ -258,6 +258,15 @@ function parseSceneLine(line, ln, err) {
       case 'время': return { t: 'time', value: arg, line: ln };
       case 'дата': return { t: 'date', text: arg, line: ln };
       case 'система': return { t: 'system', text: arg, line: ln };
+      // [голос 🚪 За дверью · голос мамы | файл.mp3 | Текст] – голос, который герои СЛЫШАТ (не сообщение):
+      // отдельная карточка посередине, звук играет сам, текст проявляется вместе со звуком. Файл можно не писать.
+      case 'голос': {
+        const parts = arg.split(/\s+\|\s+/);
+        if (parts.length < 2) { err(ln, 'Голос: нужно «[голос Где · чей | файл.mp3 | текст]» или «[голос Где | текст]»'); return null; }
+        const label = parts.shift();
+        const file = /\.(mp3|ogg|wav|m4a)$/i.test(parts[0]) && parts.length > 1 ? parts.shift() : '';
+        return { t: 'voice', label, file, text: parts.join(' | '), line: ln };
+      }
       case 'печатает': return { t: 'typing', sec: parseFloat(arg.replace(',', '.').match(/[\d.]+/)?.[0] || '2'), line: ln };
       case 'звук': return { t: 'sound', name: arg.toLowerCase(), line: ln };
       case 'эффект': return { t: 'effect', name: arg.toLowerCase(), line: ln };
