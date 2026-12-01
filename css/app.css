@@ -715,3 +715,8 @@ button.back-to-choices svg { width: 24px; height: 24px; }
 .outvoice.playing .ov-wave i { animation: ov-bar .9s ease-in-out infinite; opacity: .95; }
 @keyframes ov-bar { 0%, 100% { height: 18%; } 50% { height: 100%; } }
 .ov-text { font-family: 'IntroTitle', Georgia, serif; font-style: italic; font-size: 1.08em; line-height: 1.35; min-height: 1.35em; }
+
+/* Скрытое не открыто – дальше нельзя: спойлер «зовёт» нажать */
+.spoiler.must-open, .photo-spoiler.must-open { animation: must-open .7s ease-in-out 2; }
+@keyframes must-open { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 80, 90, 0); transform: none; }
+  40% { box-shadow: 0 0 0 4px rgba(255, 80, 90, .55); transform: scale(1.04); } }

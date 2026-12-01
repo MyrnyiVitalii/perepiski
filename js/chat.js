@@ -992,6 +992,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
     const s = engine.state;
     if (s.ended !== null) return;
     if (isFresh() && !fromStart) { pulse(bottom.querySelector('.start-btn')); return; }
+    { const hid = closedHidden(); if (hid) { nudgeHidden(hid); return; } }
     if (s.atChoice) { pulse(bottom.querySelector('.choice-zone')); return; }
     let ctx;
     try {
@@ -1045,6 +1046,18 @@ export async function openChat(root, rec, { onExit, onNext }) {
     } finally { busy = false; }
   }
 
+  // Скрытое (спойлер ||…|| или скрытое фото) не открыто – дальше листать нельзя, сначала открыть
+  // (просьба Виталика 01.12.2026). Скрытое подсвечивается и прокручивается в вид.
+  function closedHidden() {
+    const all = list.querySelectorAll('.spoiler:not(.open), .photo-spoiler:not(.open)');
+    return all.length ? all[all.length - 1] : null;
+  }
+  function nudgeHidden(el) {
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.remove('must-open'); void el.offsetWidth; el.classList.add('must-open');
+    vibrate([15]);
+  }
+
   function pulse(el) {
     if (!el) return;
     el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge');
@@ -1052,6 +1065,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
 
   function choose(i, typed) {
     if (typing || busy || vanishWait) return;
+    { const hid = closedHidden(); if (hid) { nudgeHidden(hid); return; } }
     const ctx = engine.choose(i, typed);
     if (!ctx) return;
     // если перед этим смахнули сообщение – мой ответ будет с цитатой
