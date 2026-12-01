@@ -324,6 +324,9 @@ function parseSceneLine(line, ln, err) {
     if (bm) { msg.kind = 'photo'; msg.hidden = bm[1] ? 'scary' : 'soft'; msg.file = bm[2]; msg.text = bm[3]; return msg; }
     bm = body.match(/^\[\s*фото\s+([^\]]+?)\s*\]\s*(.*)$/i);
     if (bm) { msg.kind = 'photo'; msg.file = bm[1]; msg.text = bm[2]; return msg; }
+    // [аудио файл.mp3] или [голосовое файл.mp3] – голосовое сообщение (кнопка ▶, полоски, длительность)
+    bm = body.match(/^\[\s*(?:аудио|голосовое)\s+([^\]]+?)\s*\]\s*(.*)$/i);
+    if (bm) { msg.kind = 'audio'; msg.file = bm[1]; msg.text = bm[2]; return msg; }
     bm = body.match(/^\[\s*видео\s+([^\]]+?)\s*\]\s*(.*)$/i);
     if (bm) { msg.kind = 'video'; msg.file = bm[1]; msg.text = bm[2]; return msg; }
     bm = body.match(/^\[\s*стикер\s+([^\]]+?)\s*\]\s*$/i);

@@ -687,3 +687,15 @@ button.back-to-choices svg { width: 24px; height: 24px; }
 .chat .feed .row, .chat .feed .sys, .chat .top, .chat .bottom, .chat .pin-bar, .chat .scene-bg, .chat .chat-shade, .chat .chat-bg { transition: filter 2.6s ease; }
 .chat.fx-dark .feed .row:not(.fx-keep), .chat.fx-dark .feed .sys:not(.fx-keep), .chat.fx-dark .top, .chat.fx-dark .bottom, .chat.fx-dark .pin-bar,
 .chat.fx-dark .scene-bg, .chat.fx-dark .chat-shade, .chat.fx-dark .chat-bg { filter: brightness(.025); }
+
+/* Голосовое сообщение */
+.bubble.voice { min-width: 210px; }
+.voice-msg { display: flex; align-items: center; gap: 10px; padding: 2px 0 4px; cursor: pointer; }
+.vm-play { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: #fff;
+  font-size: 15px; line-height: 40px; padding: 0 0 0 2px; cursor: pointer; }
+.voice-msg.playing .vm-play { padding: 0; font-size: 12px; letter-spacing: -2px; }
+.vm-body { flex: 1; min-width: 0; }
+.vm-wave { display: flex; align-items: center; gap: 2px; height: 24px; }
+.vm-wave i { flex: 1; min-width: 2px; max-width: 3px; border-radius: 2px; background: currentColor; opacity: .35; }
+.vm-wave i.on { opacity: 1; background: var(--accent); }
+.vm-time { font-size: 12px; opacity: .7; margin-top: 2px; }

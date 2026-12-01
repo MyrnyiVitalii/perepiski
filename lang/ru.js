@@ -141,6 +141,7 @@ export default {
   setPhotos: 'Фото в чате',
   setVideos: 'Видео в чате',
   video: 'Видео',
+  voiceMsg: 'Голосовое сообщение',
   close: 'Закрыть',
   save: 'Сохранить',
 

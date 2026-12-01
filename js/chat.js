@@ -290,6 +290,46 @@ export async function openChat(root, rec, { onExit, onNext }) {
     return h('div', { class: 'video-box', onclick: () => viewer(url, true) }, v, h('div', { class: 'play-icon' }, '▶'));
   }
 
+  // ---------- Голосовое сообщение ----------
+  // Кнопка ▶/❚❚, полоски-«волна» (одинаковые для одного файла), время. Играет одно голосовое за раз,
+  // громкость – из настроек звука; если звук в приложении выключен, голосовое всё равно можно послушать нажатием.
+  let voicePlaying = null;
+  function stopVoice() { if (voicePlaying) { voicePlaying.stop(); voicePlaying = null; } }
+  function audioEl(file) {
+    const url = resolve(file);
+    if (!url) return h('div', { class: 'photo-missing' }, `${t('voiceMsg')}: ${file}`);
+    let seed = 0; for (const ch of file) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const bars = [];
+    for (let i = 0; i < 32; i++) {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      const v = 0.25 + ((seed >>> 16) % 1000) / 1000 * 0.75;
+      bars.push(h('i', { style: { height: Math.round(v * 100) + '%' } }));
+    }
+    const wave = h('div', { class: 'vm-wave' }, ...bars);
+    const time = h('div', { class: 'vm-time' }, '0:00');
+    const btn = h('button', { type: 'button', class: 'vm-play', 'aria-label': t('voiceMsg') }, '▶');
+    const a = new Audio(); a.preload = 'metadata'; a.src = url;
+    const fmt = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    a.addEventListener('loadedmetadata', () => { time.textContent = fmt(a.duration); });
+    const paint = () => {
+      const p = a.duration ? a.currentTime / a.duration : 0;
+      bars.forEach((b, i) => b.classList.toggle('on', i / bars.length < p));
+      time.textContent = fmt(a.currentTime > 0 && !a.paused ? a.currentTime : a.duration);
+    };
+    a.addEventListener('timeupdate', paint);
+    const box = h('div', { class: 'voice-msg' }, btn, h('div', { class: 'vm-body' }, wave, time));
+    const ctl = { stop: () => { a.pause(); btn.textContent = '▶'; box.classList.remove('playing'); } };
+    a.addEventListener('ended', () => { ctl.stop(); a.currentTime = 0; paint(); if (voicePlaying === ctl) voicePlaying = null; });
+    box.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!a.paused) { stopVoice(); return; }
+      stopVoice();
+      a.volume = Math.min(1, Math.max(0, (settings.volume ?? 80) / 100));
+      a.play().then(() => { btn.textContent = '❚❚'; box.classList.add('playing'); voicePlaying = ctl; }).catch(() => {});
+    });
+    return box;
+  }
+
   function renderItem(item, prev, next, read, animate) {
     if (hiddenBySettings(item)) return null;
     // Фото или видео выключены, но есть подпись – показываем только подпись
@@ -331,6 +371,11 @@ export async function openChat(root, rec, { onExit, onNext }) {
       const media = item.kind === 'photo' ? imgEl(item.file, item) : videoEl(item.file);
       const b = h('div', { class: 'bubble photo' + (text ? '' : ' no-caption') }, nameEl, fwdEl, qEl, media);
       if (text) b.append(h('div', { class: 'caption text' }, rich(text, item.id), metaEl(item, read)));
+      else b.append(metaEl(item, read));
+      row.append(b);
+    } else if (item.kind === 'audio') {
+      const b = h('div', { class: 'bubble voice' }, nameEl, fwdEl, qEl, audioEl(item.file));
+      if (text) b.append(h('div', { class: 'text' }, rich(text, item.id), metaEl(item, read)));
       else b.append(metaEl(item, read));
       row.append(b);
     } else if (item.kind === 'deleted' || (item.vanish && !vanishing.has(item.id))) {
@@ -474,7 +519,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
         row.style.transform = '';
         row.classList.remove('reply-ready');
         if (dx < -55) setReply(+holder.dataset.id);
-      } else if (!mode && holder && e && e.type === 'pointerup' && !e.target.closest('img, video, .video-box, .spoiler, .quote')) {
+      } else if (!mode && holder && e && e.type === 'pointerup' && !e.target.closest('img, video, .video-box, .voice-msg, .spoiler, .quote')) {
         // двойной тап по сообщению – ❤️
         const id = +holder.dataset.id, now = performance.now();
         if (lastTap.id === id && now - lastTap.t < 320) { lastTap = { id: null, t: 0 }; setMyReaction(id, '❤️'); }

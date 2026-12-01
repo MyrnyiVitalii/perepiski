@@ -8,6 +8,7 @@ export function snippet(it) {
   if (!it) return '';
   if (it.kind === 'photo') return '🖼 ' + (it.text || 'Фото');
   if (it.kind === 'video') return '🎬 ' + (it.text || 'Видео');
+  if (it.kind === 'audio') return '🎤 ' + (it.text || 'Голосовое сообщение');
   if (it.kind === 'sticker') return 'Стикер';
   if (it.kind === 'deleted' || it.vanish) return 'Сообщение удалено';
   const s = (it.text || '').replace(/\|\|/g, '').replace(/\*\*|__|~~/g, '').replace(/\s+/g, ' ');
