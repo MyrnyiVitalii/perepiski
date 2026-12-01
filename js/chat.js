@@ -120,10 +120,32 @@ export async function openChat(root, rec, { onExit, onNext }) {
     const n = it.t === 'cond' ? it.node : it;
     if (n && n.t === 'system') sysTexts.push(n.text);
   }
-  const nameIn = (text, name) => text.includes(name) || (name.length > 3 && text.includes(name.slice(0, -1)));
-  const isJoin = (text, name) => (/добавил/i.test(text) || /вступил/i.test(text)) && nameIn(text, name);
-  const isLeave = (text, name) => /покинул|удалил/i.test(text) && nameIn(text, name);
-  const lateJoiners = new Set(story.charOrder.filter((n) => n !== story.me && sysTexts.some((t) => isJoin(t, n))));
+  // Имя ищем по основе слов (без последней буквы): «Ольгу Николаевну» = «Ольга Николаевна», «Тёму» = «Тёма».
+  // Кого добавили или удалили – после глагола, кто вступил или покинул – до глагола
+  // («Тёма добавил(а) Ольгу Николаевну» – вступила Ольга Николаевна, а не Тёма; серия 3, 01.12.2026)
+  const stem = (s) => s.replace(/[«»"()]/g, ' ').split(/\s+/).filter(Boolean)
+    .map((w) => (w.length > 3 ? w.slice(0, -1) : w)).join(' ');
+  const nameIn = (text, name) => text.includes(name) || ` ${stem(text)} `.includes(` ${stem(name)} `);
+  const side = (text, re, after) => {
+    const m = text.match(re);
+    if (!m) return null;
+    return after ? text.slice(m.index + m[0].length) : text.slice(0, m.index);
+  };
+  const isJoin = (text, name) => {
+    const a = side(text, /добавил\S*/i, true); if (a !== null) return nameIn(a, name);
+    const b = side(text, /вступил\S*/i, false); return b !== null && nameIn(b, name);
+  };
+  const isLeave = (text, name) => {
+    const a = side(text, /удалил\S*/i, true); if (a !== null) return nameIn(a, name);
+    const b = side(text, /покинул\S*/i, false); return b !== null && nameIn(b, name);
+  };
+  // Поздний участник – тот, у кого первая плашка в истории – «вступил / добавил(а)». Если сначала «удалил(а)»
+  // (Тёму удаляют, потом он возвращается по ссылке – серия 3), он в чате с самого начала.
+  const lateJoiners = new Set(story.charOrder.filter((n) => {
+    if (n === story.me) return false;
+    const first = sysTexts.find((t) => isJoin(t, n) || isLeave(t, n));
+    return !!first && isJoin(first, n);
+  }));
   function membersNow() {
     const sys = engine.state.log.filter((x) => x.t === 'system').map((x) => x.text);
     return story.charOrder.filter((n) => {
