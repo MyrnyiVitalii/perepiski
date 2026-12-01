@@ -700,26 +700,17 @@ button.back-to-choices svg { width: 24px; height: 24px; }
 .vm-wave i.on { opacity: 1; background: var(--accent); }
 .vm-time { font-size: 12px; opacity: .7; margin-top: 2px; }
 
-/* Голос снаружи: [голос 🚪 За дверью · голос мамы | файл.mp3 | текст] */
-.outvoice { margin: 14px auto; width: min(86%, 380px); padding: 12px 16px 14px; border-radius: 16px; text-align: center;
-  background: radial-gradient(120% 140% at 50% 0%, rgba(150, 20, 30, .35), rgba(10, 10, 14, .82) 70%);
-  border: 1px solid rgba(255, 70, 80, .35); box-shadow: 0 0 22px rgba(200, 20, 40, .25), inset 0 0 18px rgba(0, 0, 0, .6);
-  color: #f3e9ea; cursor: pointer; }
-.outvoice.new { animation: ov-in .55s cubic-bezier(.2, .9, .2, 1) both; }
-@keyframes ov-in { 0% { opacity: 0; transform: scale(.92); filter: blur(6px); } 60% { opacity: 1; transform: scale(1.02); filter: blur(0); }
-  75% { transform: translateX(-3px); } 85% { transform: translateX(3px); } 100% { transform: none; } }
-.ov-where { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #ff6b74; }
-.ov-who { font-size: 12px; opacity: .75; margin-top: 2px; }
-.ov-wave { display: flex; justify-content: center; align-items: center; gap: 3px; height: 26px; margin: 8px 0 6px; }
-.ov-wave i { width: 3px; height: 30%; border-radius: 2px; background: #ff6b74; opacity: .55; }
-.outvoice.playing .ov-wave i { animation: ov-bar .9s ease-in-out infinite; opacity: .95; }
-@keyframes ov-bar { 0%, 100% { height: 18%; } 50% { height: 100%; } }
-.ov-text { font-family: 'IntroTitle', Georgia, serif; font-style: italic; font-size: 1.08em; line-height: 1.35; min-height: 1.35em; }
-
-/* Скрытое не открыто – дальше нельзя: спойлер «зовёт» нажать */
-.spoiler.must-open, .photo-spoiler.must-open { animation: must-open .7s ease-in-out 2; }
-@keyframes must-open { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 80, 90, 0); transform: none; }
-  40% { box-shadow: 0 0 0 4px rgba(255, 80, 90, .55); transform: scale(1.04); } }
+/* Голос снаружи: [голос 🚪 За дверью · голос мамы | текст] – облако, как в комиксах ужасов, замкнутое, посередине */
+.outvoice { margin: 12px auto 14px; width: fit-content; min-width: 190px; max-width: min(88%, 390px); text-align: center; }
+.outvoice.new { animation: ov-in .5s cubic-bezier(.2, .9, .2, 1) both; }
+@keyframes ov-in { 0% { opacity: 0; transform: scale(.9); filter: blur(4px); } 60% { opacity: 1; transform: translateX(-4px); }
+  75% { transform: translateX(3px); } 88% { transform: translateX(-2px); } 100% { transform: none; } }
+.ov-who { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #c0636a; margin: 0 0 6px; }
+.ov-ball { position: relative; padding: 18px 26px; }
+.ov-bg { position: absolute; inset: 0; background: #0b0001; border: 2px solid #a1141d;
+  border-radius: 48% 52% 46% 54% / 55% 45% 58% 42%; filter: url(#ov-wobble); box-shadow: 0 0 24px rgba(200, 20, 30, .45); }
+.ov-text { position: relative; min-height: 1.35em; font-family: 'IntroTitle', Georgia, serif; font-style: italic; font-size: 1.12em;
+  line-height: 1.35; color: #fff0f0; text-align: center; }
 
 /* Входящий звонок сверху, как на iPhone */
 .call-banner { position: fixed; z-index: 60; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 8px; right: 8px; margin: 0 auto; max-width: 460px;

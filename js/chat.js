@@ -336,55 +336,36 @@ export async function openChat(root, rec, { onExit, onNext }) {
   }
 
   // ---------- Голос снаружи ----------
-  // То, что герои слышат за дверью, за окном, в трубке: не пузырь, а карточка посередине.
-  // Сверху – откуда («🚪 За дверью») и чей голос, ниже – «волна» и текст в кавычках.
-  // При появлении звук играет сам (если звук в приложении включён), текст проявляется вместе со звуком; нажатие – ещё раз.
+  // То, что герои слышат (за дверью, за окном, в трубке) – не сообщение, а облако, как в комиксах ужасов
+  // (выбор Виталика 01.12.2026): чёрное облако с дрожащей красной каймой, замкнутое, без хвоста, посередине.
+  // Над облаком мелко: откуда и чей голос. Текст проявляется по буквам.
+  // Звука нет: голоса Ира озвучивает сама при чтении.
+  function ensureWobbleFilter() {
+    if (document.getElementById('ov-wobble')) return;
+    const box = document.createElement('div');
+    box.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ov-wobble">'
+      + '<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/>'
+      + '<feDisplacementMap in="SourceGraphic" scale="9"/></filter></svg>';
+    document.body.append(box.firstChild);
+  }
   function outVoiceEl(item, animate) {
-    const [where, ...whoParts] = String(item.label || '').split(/\s+·\s+/);
-    const bars = [];
-    for (let i = 0; i < 28; i++) bars.push(h('i', { style: { animationDelay: (-(i * 137) % 900) + 'ms' } }));
+    ensureWobbleFilter();
+    const label = String(item.label || '').replace(/^[^\p{L}\p{N}]+/u, '');
+    const full = String(item.text || '');
     const textEl = h('div', { class: 'ov-text' });
-    const full = emo(String(item.text || ''));
     const box = h('div', { class: 'outvoice' + (animate ? ' new' : '') },
-      h('div', { class: 'ov-where' }, emo(where || '')),
-      whoParts.length ? h('div', { class: 'ov-who' }, emo(whoParts.join(' · '))) : null,
-      h('div', { class: 'ov-wave' }, ...bars),
-      textEl);
-    const url = item.file ? resolve(item.file) : '';
-    const a = url ? new Audio(url) : null;
-    let timer = null;
-    const typeOut = (ms) => {
-      clearInterval(timer);
-      const chars = [...full];
-      if (!animate || chars.length === 0) { textEl.textContent = '«' + full + '»'; return; }
-      let i = 0;
-      const step = Math.max(18, Math.min(90, ms / chars.length));
-      textEl.textContent = '«';
-      timer = setInterval(() => {
-        i += 1;
-        textEl.textContent = '«' + chars.slice(0, i).join('') + (i >= chars.length ? '»' : '');
-        if (i >= chars.length) clearInterval(timer);
-        if (nearBottom()) scrollDown(false);
-      }, step);
-    };
-    const playIt = () => {
-      if (!a) return Promise.resolve(false);
-      stopVoice();
-      a.currentTime = 0;
-      a.volume = Math.min(1, Math.max(0, (settings.volume ?? 80) / 100));
-      return a.play().then(() => {
-        box.classList.add('playing');
-        voicePlaying = { stop: () => { a.pause(); box.classList.remove('playing'); } };
-        return true;
-      }).catch(() => false);
-    };
-    if (a) a.addEventListener('ended', () => { box.classList.remove('playing'); });
-    if (!animate) { textEl.textContent = '«' + full + '»'; }
-    else if (a && settings.sound) {
-      const go = () => playIt().then((ok) => typeOut(ok && a.duration ? a.duration * 1000 * 0.92 : full.length * 45));
-      if (a.readyState >= 1) go(); else { a.addEventListener('loadedmetadata', go, { once: true }); a.addEventListener('error', () => typeOut(full.length * 45), { once: true }); }
-    } else typeOut(full.length * 45);
-    box.addEventListener('click', (e) => { e.stopPropagation(); if (a) { if (!a.paused) stopVoice(); else playIt(); } });
+      label ? h('div', { class: 'ov-who' }, emo(label)) : null,
+      h('div', { class: 'ov-ball' }, h('div', { class: 'ov-bg' }), textEl));
+    const chars = [...emo(full)];
+    if (!animate || !chars.length) { textEl.textContent = chars.join(''); return box; }
+    let i = 0;
+    textEl.textContent = '';
+    const timer = setInterval(() => {
+      i += 1;
+      textEl.textContent = chars.slice(0, i).join('');
+      if (i >= chars.length) clearInterval(timer);
+      if (nearBottom()) scrollDown(false);
+    }, 45);
     return box;
   }
 
