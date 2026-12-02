@@ -200,6 +200,7 @@ const FILE_SOUNDS = {
   'автобус': 'sounds/bus.mp3',
   'ветер': 'sounds/wind.mp3',
   'выключатель': 'sounds/switch.mp3',
+  'скрежет': 'sounds/scrape.mp3',
   'посуда': 'sounds/dishes.mp3',
 };
 const fileBuffers = new Map();

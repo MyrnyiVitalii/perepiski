@@ -41,3 +41,5 @@ switch.mp3          [звук выключатель] – «Light Switch by free
 dishes.mp3          [звук посуда] – «School Cafeteria Ambience by freesound_community» – https://pixabay.com/sound-effects/people-school-cafeteria-ambience-55474/
 
 bell.mp3 (24.11.2026): один удар целиком, обрезан перед вторым ударом (5,5 с), чтобы колокол затихал сам, без обрыва.
+
+scrape.mp3      [звук скрежет] – «Grating noises by CaspianWagner», Freesound, CC0 (без указания автора) – https://freesound.org/people/CaspianWagner/sounds/702510 (выбор Виталика 02.12.2026)
