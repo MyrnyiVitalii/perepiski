@@ -12,5 +12,10 @@
  "фон_лес_тропинка.jpg": "../zevinsk-common/bg_forest_path.jpg",
  "фон_комната_вечер.jpg": "../zevinsk-common/bg_room_evening.jpg",
  "фон_темнота.jpg": "../zevinsk-common/bg_black.jpg",
- "фон_кладбище.jpg": "../zevinsk-common/bg_cemetery.jpg"
+ "фон_кладбище.jpg": "../zevinsk-common/bg_cemetery.jpg",
+ "кресты_с_именами.jpg": "../zevinsk-common/crosses_names.jpg",
+ "крест_Ир.jpg": "../zevinsk-common/cross_ir.jpg",
+ "люк.jpg": "../zevinsk-common/hatch.jpg",
+ "кроссовки.jpg": "../zevinsk-common/wet_sneakers.jpg",
+ "кочерга.jpg": "../zevinsk-common/poker.jpg"
 }
