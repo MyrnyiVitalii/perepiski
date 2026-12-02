@@ -609,9 +609,10 @@ button.back-to-choices svg { width: 24px; height: 24px; }
   animation: intro-line 1s .85s ease-out forwards; }
 .intro-ep i:last-child { background: linear-gradient(90deg, var(--blood), transparent); }
 .intro-title { margin: 22px 0 0; font: 700 clamp(46px, 15vw, 104px)/1.02 'IntroTitle', Georgia, serif; color: var(--bone);
-  letter-spacing: .05em; text-transform: uppercase; overflow-wrap: anywhere;
+  letter-spacing: .05em; text-transform: uppercase; overflow-wrap: normal; word-break: keep-all; hyphens: none;
   animation: intro-breathe 2.4s 2.6s ease-in-out infinite alternate; }
 .intro-title.long { font-size: clamp(34px, 10vw, 72px); }
+.iw { display: inline-block; white-space: nowrap; }
 .il { display: inline-block; opacity: 0; filter: blur(14px); transform: translateY(8px) scale(1.18);
   animation: intro-letter 1.15s cubic-bezier(.2, .7, .2, 1) forwards;
   text-shadow: 0 0 22px rgba(163, 35, 27, .55), 0 0 2px rgba(255, 240, 225, .35); }

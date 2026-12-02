@@ -52,12 +52,19 @@ export function showIntro(story, done) {
   const { series, ep, name } = introParts(story);
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Буквы названия появляются вразнобой, как лампа, которая не сразу загорается
-  const letters = [...(name || series || '').toUpperCase()].map((ch, i, arr) => {
-    const span = h('span', { class: 'il' }, ch === ' ' ? ' ' : ch);
-    const base = 1.45 + (i / Math.max(1, arr.length - 1)) * 0.55;
+  // Буквы названия появляются вразнобой, как лампа, которая не сразу загорается.
+  // Буквы собраны в слова: перенос строки – только между словами, слово целиком (правило Виталика 02.12.2026)
+  const chars = [...(name || series || '').toUpperCase()];
+  const total = Math.max(1, chars.length - 1);
+  const letters = [];
+  let word = null;
+  chars.forEach((ch, i) => {
+    if (ch === ' ') { word = null; letters.push(' '); return; }
+    if (!word) { word = h('span', { class: 'iw' }); letters.push(word); }
+    const span = h('span', { class: 'il' }, ch);
+    const base = 1.45 + (i / total) * 0.55;
     span.style.animationDelay = (reduce ? 0.6 : base + Math.random() * 0.35).toFixed(2) + 's';
-    return span;
+    word.append(span);
   });
 
   const box = h('div', { class: 'intro' + (reduce ? ' reduce' : ''), role: 'dialog', 'aria-label': [series, ep ? 'Серия ' + ep : '', name].filter(Boolean).join('. ') },
@@ -85,6 +92,21 @@ export function showIntro(story, done) {
 
   box.addEventListener('click', () => finish(false, true));
   document.body.append(box);
+  // Самое длинное слово не помещается в ширину – уменьшаем шрифт, пока не влезет (слова не режем)
+  const titleEl = box.querySelector('.intro-title');
+  const inner = box.querySelector('.intro-inner');
+  const fitTitle = () => {
+    if (!titleEl || !inner) return;
+    const maxW = inner.clientWidth - 8;
+    let size = parseFloat(getComputedStyle(titleEl).fontSize);
+    const widest = () => Math.max(0, ...[...titleEl.querySelectorAll('.iw')].map((w) => w.scrollWidth));
+    for (let k = 0; k < 40 && size > 18 && widest() > maxW; k++) {
+      size -= 2;
+      titleEl.style.fontSize = size + 'px';
+    }
+  };
+  fitTitle();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
   pushOverlay(onBack);
 
   unlockAudio();
