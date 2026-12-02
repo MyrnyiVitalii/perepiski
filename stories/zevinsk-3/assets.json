@@ -14,8 +14,11 @@
  "фон_темнота.jpg": "../zevinsk-common/bg_black.jpg",
  "фон_кладбище.jpg": "../zevinsk-common/bg_cemetery.jpg",
  "кресты_с_именами.jpg": "../zevinsk-common/crosses_names.jpg",
- "крест_Ир.jpg": "../zevinsk-common/cross_ir.jpg",
  "люк.jpg": "../zevinsk-common/hatch.jpg",
  "кроссовки.jpg": "../zevinsk-common/wet_sneakers.jpg",
- "кочерга.jpg": "../zevinsk-common/poker.jpg"
+ "кочерга.jpg": "../zevinsk-common/poker.jpg",
+ "крест_Ира.jpg": "../zevinsk-common/cross_ira.jpg",
+ "коридор_машет.jpg": "../zevinsk-common/corridor_wave.jpg",
+ "вентиляция.jpg": "../zevinsk-common/vent_fingers.jpg",
+ "окно_брат.jpg": "../zevinsk-common/window_brother.jpg"
 }
