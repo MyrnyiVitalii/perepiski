@@ -201,6 +201,8 @@ const FILE_SOUNDS = {
   'ветер': 'sounds/wind.mp3',
   'выключатель': 'sounds/switch.mp3',
   'скрежет': 'sounds/scrape.mp3',
+  'стук-два': 'sounds/knock-two.mp3',
+  'стук-два-медленно': 'sounds/knock-two-slow.mp3',
   'посуда': 'sounds/dishes.mp3',
 };
 const fileBuffers = new Map();

@@ -43,3 +43,5 @@ dishes.mp3          [звук посуда] – «School Cafeteria Ambience by f
 bell.mp3 (24.11.2026): один удар целиком, обрезан перед вторым ударом (5,5 с), чтобы колокол затихал сам, без обрыва.
 
 scrape.mp3      [звук скрежет] – «Grating noises by CaspianWagner», Freesound, CC0 (без указания автора) – https://freesound.org/people/CaspianWagner/sounds/702510 (выбор Виталика 02.12.2026)
+knock-two.mp3   [звук стук-два] – первые два удара из knock.mp3 (Pixabay, Universfield), 02.12.2026
+knock-two-slow.mp3 [звук стук-два-медленно] – два удара из knock-slow.mp3 с паузой, 02.12.2026

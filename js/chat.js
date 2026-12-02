@@ -380,16 +380,14 @@ export async function openChat(root, rec, { onExit, onNext }) {
     }
     if (item.t === 'voice') return outVoiceEl(item, animate);
     if (item.t === 'end') {
+      // Конец серии – одна надпись, без кнопок «Начать заново» и «К историям» (просьба Виталика 02.12.2026).
+      // Название конца из истории ([конец …]) – если есть, иначе «Конец N-й серии». Кнопка «Следующая серия» – только когда она уже вышла.
       const isEpisode = !!story.series;
-      return h('div', { class: 'endcard' },
-        h('div', { class: 'end-big' }, isEpisode ? t('episodeEnd', { n: story.episode }) : t('endTitle')),
-        item.title ? h('div', { class: 'end-name' }, emo(item.title)) : null,
-        h('div', { class: 'end-btns col' },
-          rec.next ? h('button', { type: 'button', class: 'primary', onclick: () => onNext && onNext(rec.next) }, t('nextEpisode')) : null,
-          h('button', { type: 'button', class: rec.next ? '' : 'primary', onclick: showToBeContinued }, t('tbcButton')),
-          h('div', { class: 'end-row' },
-            h('button', { type: 'button', onclick: restart }, t('endRestart')),
-            h('button', { type: 'button', onclick: onExit }, t('endLibrary')))),
+      const text = item.title ? emo(item.title) : (isEpisode ? t('episodeEnd', { n: story.episode }) : t('endTitle'));
+      return h('div', { class: 'endcard fx-keep' + (animate ? ' new' : '') },
+        h('div', { class: 'end-big' }, text),
+        rec.next ? h('div', { class: 'end-btns col' },
+          h('button', { type: 'button', class: 'primary', onclick: () => onNext && onNext(rec.next) }, t('nextEpisode'))) : null,
       );
     }
     const runStart = !(prev && prev.t === 'msg' && prev.who === item.who);
@@ -711,6 +709,13 @@ export async function openChat(root, rec, { onExit, onNext }) {
     const read = computeRead(log);
     log.forEach((it, i) => { const el = renderItem(it, log[i - 1], log[i + 1], read.has(it.id), false); if (el) list.append(el); });
     applySceneBg(true);
+    // «темнота» в конце серии держится и после перерисовки или перезагрузки страницы
+    chat.classList.toggle('fx-dark', !!engine.state.dark);
+    if (engine.state.dark) {
+      const rowsEls = list.querySelectorAll('.row, .endcard');
+      const tail = [...rowsEls].slice(-2);
+      tail.forEach((el) => el.classList.add('fx-keep'));
+    }
     if (engine.state.ended !== null) saveCarry();
     drawPinBar();
     drawReplyBar();
@@ -971,6 +976,8 @@ export async function openChat(root, rec, { onExit, onNext }) {
         const last = list.lastElementChild;
         if (last) last.classList.add('fx-keep');
         chat.classList.add('fx-dark');
+        // запоминаем: после перезагрузки страницы конец серии остаётся тёмным
+        engine.state.dark = true; save();
         waits.push(sleep(3000));
       } else if (n.startsWith('тряс')) {
         chat.classList.remove('fx-shake'); void chat.offsetWidth; chat.classList.add('fx-shake');
