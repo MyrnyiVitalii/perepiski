@@ -384,7 +384,15 @@ export async function openChat(root, rec, { onExit, onNext }) {
       // Название конца из истории ([конец …]) – если есть, иначе «Конец N-й серии». Кнопка «Следующая серия» – только когда она уже вышла.
       const isEpisode = !!story.series;
       const text = item.title ? emo(item.title) : (isEpisode ? t('episodeEnd', { n: story.episode }) : t('endTitle'));
-      return h('div', { class: 'endcard fx-keep' + (animate ? ' new' : '') },
+      // Надпись конца – красная, пульсирует в темноте и сама кнопка: нажатие выводит из тёмного режима
+      // в обычный чат, где видна кнопка «Назад» (просьба Виталика 03.12.2026)
+      const exitDark = (e) => {
+        if (e.target.closest('button')) return;
+        if (!engine.state.dark) return;
+        engine.state.dark = false; save();
+        chat.classList.remove('fx-dark');
+      };
+      return h('div', { class: 'endcard end-exit fx-keep' + (animate ? ' new' : ''), role: 'button', tabindex: '0', onclick: exitDark },
         h('div', { class: 'end-big' }, text),
         rec.next ? h('div', { class: 'end-btns col' },
           h('button', { type: 'button', class: 'primary', onclick: () => onNext && onNext(rec.next) }, t('nextEpisode'))) : null,

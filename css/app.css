@@ -154,6 +154,15 @@ img { -webkit-user-drag: none; user-select: none; }
   background: rgba(0, 0, 0, .45); color: #fff; animation: pop .4s ease-out both; }
 .endcard .end-big { font-size: 22px; font-weight: 700; letter-spacing: .5px; }
 .endcard .end-name { margin-top: 4px; color: #ffcdd2; }
+/* Надпись конца серии – красная; в темноте пульсирует и служит кнопкой выхода из тёмного режима (03.12.2026) */
+.endcard .end-big { color: #ff3b30; text-shadow: 0 0 10px rgba(255, 40, 30, .45); }
+.endcard.end-exit { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chat.fx-dark .endcard.end-exit { border: 1.5px solid rgba(255, 59, 48, .55); }
+.chat.fx-dark .endcard .end-big { animation: end-pulse 1.8s ease-in-out infinite; }
+@keyframes end-pulse {
+  0%, 100% { transform: scale(1); opacity: .85; text-shadow: 0 0 8px rgba(255, 40, 30, .35); }
+  50% { transform: scale(1.06); opacity: 1; text-shadow: 0 0 22px rgba(255, 40, 30, .9), 0 0 4px rgba(255, 120, 100, .9); }
+}
 .endcard .end-btns { display: flex; gap: 8px; margin-top: 14px; justify-content: center; flex-wrap: wrap; }
 .endcard button { padding: 9px 14px; border-radius: 12px; background: var(--choice-bg); color: var(--choice-text); }
 
