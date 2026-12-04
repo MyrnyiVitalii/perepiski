@@ -5,7 +5,7 @@ import { Engine, snippet } from './engine.js';
 import { db } from './storage.js';
 import { settings, saveSettings, paintChatBg, themeSection, backgroundSection, togglesSection, soundSection, emo, hiddenBySettings } from './settings.js';
 import { pickImage, cropAvatar, saveAsset, assetUrl, removeAsset, LIMITS } from './images.js';
-import { play, vibrate, vibrateForEffect, unlockAudio } from './sounds.js';
+import { play, vibrate, vibrateForEffect, unlockAudio, hapticNow } from './sounds.js';
 import { signalGlitch, tvNoise } from './fx.js';
 import { showIntro, showTransition } from './intro.js';
 
@@ -1048,6 +1048,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
       }
     } catch (e) { flashMsg(e.message, 4000); return; }
     if (!ctx) return;
+    hapticNow(ctx);
     save();
     if (fromStart) renderBottom();
     busy = true;
@@ -1107,6 +1108,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
     { const hid = closedHidden(); if (hid) { nudgeHidden(hid); return; } }
     const ctx = engine.choose(i, typed);
     if (!ctx) return;
+    hapticNow(ctx);
     // если перед этим смахнули сообщение – мой ответ будет с цитатой
     if (ctx.item && replyTo) ctx.item.reply = replyTo;
     replyTo = null;

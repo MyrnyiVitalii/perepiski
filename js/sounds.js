@@ -279,6 +279,17 @@ export function vibrate(pattern) {
   iosHaptics(pattern);
 }
 
+// iPhone: отдача только в момент нажатия – поэтому сразу по тапу, ещё до «печатает…», берём рисунок
+// вибрации следующего шага (звук, [вибрация], эффект) и отбиваем его тиками (Виталик, iPhone 11 Pro, 04.12.2026)
+export function hapticNow(step) {
+  if (navigator.vibrate || !settings.vibration || !step) return;
+  let pattern = null;
+  for (const n of step.sounds || []) { const k = (n || '').trim().toLowerCase(); pattern = pattern || VIBRO[k] || VIBRO[k.split('-')[0]]; }
+  for (const v of step.vibro || []) pattern = pattern || v;
+  for (const e of step.effects || []) { const key = Object.keys(FX_VIBRO).find((k) => e.startsWith(k.slice(0, 4))); pattern = pattern || (key && FX_VIBRO[key]); }
+  if (pattern) iosHaptics(pattern);
+}
+
 // Кнопка «Проверить вибрацию» в настройках: вибрирует прямо по нажатию и говорит, умеет ли телефон
 export function vibrationTest() {
   if (navigator.vibrate) {
@@ -309,7 +320,8 @@ function iosHaptics(pattern) {
     const p = Array.isArray(pattern) ? pattern : [pattern];
     let at = 0, ticks = 0;
     for (let i = 0; i < p.length && ticks < 6; i += 2) {
-      setTimeout(() => hapticLabel && hapticLabel.click(), at);
+      // первый тик – сразу, пока длится нажатие (iPhone даёт отдачу только в момент нажатия)
+      if (at === 0) hapticLabel.click(); else setTimeout(() => hapticLabel && hapticLabel.click(), at);
       // длинный импульс – два тика подряд, чтобы «гудело» дольше
       if (p[i] >= 300 && ticks < 5) { setTimeout(() => hapticLabel && hapticLabel.click(), at + 90); ticks++; }
       ticks++;
