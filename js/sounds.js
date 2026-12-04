@@ -279,6 +279,17 @@ export function vibrate(pattern) {
   iosHaptics(pattern);
 }
 
+// Кнопка «Проверить вибрацию» в настройках: вибрирует прямо по нажатию и говорит, умеет ли телефон
+export function vibrationTest() {
+  if (navigator.vibrate) {
+    let ok = false;
+    try { ok = navigator.vibrate([400, 150, 400]); } catch (e) { ok = false; }
+    return ok === false ? 'blocked' : 'android';
+  }
+  iosHaptics([100, 150, 100, 150, 100]);
+  return 'ios';
+}
+
 // iPhone не умеет navigator.vibrate. В Safari iOS 18+ короткий «тик» отдачи даёт нажатие на переключатель
 // <input type="checkbox" switch> – им повторяем рисунок вибрации: один тик на каждый импульс (не больше 6)
 let hapticLabel = null;

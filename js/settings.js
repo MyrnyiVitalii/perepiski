@@ -184,6 +184,12 @@ export async function soundSection() {
     toggleRow(t('setSoundOn'), 'sound'),
     toggleRow(t('setMsgSounds'), 'msgSounds'),
     toggleRow(t('setVibration'), 'vibration'),
+    h('div', { class: 'btn-row', style: { margin: '4px 0 10px' } }, h('button', { type: 'button', class: 'btn-small', onclick: () => {
+      const r = snd.vibrationTest();
+      flashMsg(r === 'android' ? 'Сейчас телефон должен дважды вибрировать. Если нет – включите вибрацию в настройках телефона (звук и вибрация, вибрация при касании) и выключите экономию энергии'
+        : r === 'blocked' ? 'Браузер не дал вибрировать. Нажмите на экран чата и попробуйте ещё раз'
+        : 'На iPhone сайты не могут вибрировать – Apple это запрещает. В приложении будут только звуки', 6000);
+    } }, 'Проверить вибрацию')),
     slider(t('setVolume'), 'volume', 0, 100),
     h('div', { class: 'set-hint small' }, t('soundTry')),
     listBox,
