@@ -16,16 +16,33 @@ function ctx() {
     master = ac.createGain();
     master.connect(ac.destination);
   }
-  if (ac.state === 'suspended') ac.resume();
+  // 'suspended' – ещё не разбудили; 'interrupted' – iPhone прервал звук (звонок, свернули приложение)
+  if (ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {});
   master.gain.value = (settings.volume ?? 80) / 100;
   return ac;
 }
 
+// iPhone: без этого звуки сайта молчат, когда сбоку включён беззвучный режим (iOS 17+)
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* старый iOS */ }
+
 // Разбудить звук после первого нажатия (так требует браузер)
 let preloaded = false;
 export function unlockAudio() {
-  ctx();
-  if (!preloaded && ac) { preloaded = true; preloadSounds(); }
+  const a = ctx();
+  if (!a) return;
+  // iPhone будит звук только если в момент нажатия что-то проиграть – проигрываем пустой кусочек
+  if (a.state !== 'running') {
+    try { const b = a.createBuffer(1, 1, 22050); const s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } catch (e) { /* ничего */ }
+  }
+  if (!preloaded) { preloaded = true; preloadSounds(); }
+}
+// Будим звук на любом нажатии по экрану (на iPhone pointerdown не всегда считается нажатием – ловим и touchend, и click)
+if (typeof document !== 'undefined') {
+  for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) {
+    document.addEventListener(ev, () => { if (!ac || ac.state !== 'running') unlockAudio(); }, { capture: true, passive: true });
+  }
+  // вернулись в приложение – звук снова включаем
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state !== 'running') ac.resume().catch(() => {}); });
 }
 
 function noise() {
@@ -205,32 +222,89 @@ const FILE_SOUNDS = {
   'стук-два-медленно': 'sounds/knock-two-slow.mp3',
   'посуда': 'sounds/dishes.mp3',
 };
-const fileBuffers = new Map();
-async function fileBuffer(name) {
+// Громкие «телефонные» версии низких звуков (сердце, стук, шаги, гул): динамик телефона почти не играет
+// частоты ниже 400 Гц, и оригиналы на телефоне не слышно. В sounds-phone\ к ним добавлены верхние призвуки.
+// Оригиналы в sounds\ не трогаем – их берёт монтаж (проверка 04.12.2026).
+const PHONE_VERSIONS = new Set(['heart', 'heart-fast', 'heart-slow', 'knock', 'knock-slow', 'knock-two', 'knock-two-slow',
+  'knock-window', 'steps', 'steps-quiet', 'steps-slow', 'drone', 'bus', 'vibration', 'whisper']);
+function soundUrl(name) {
   const url = FILE_SOUNDS[name];
   if (!url) return null;
+  const base = url.replace(/^sounds\//, '').replace(/\.mp3$/, '');
+  return PHONE_VERSIONS.has(base) ? 'sounds-phone/' + base + '.mp3' : url;
+}
+const fileBuffers = new Map();
+async function fileBuffer(name) {
+  const url = soundUrl(name);
+  if (!url) return null;
   if (fileBuffers.has(name)) return fileBuffers.get(name);
-  const p = fetch(url).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch(() => null);
+  const load = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => new Promise((res, rej) => ac.decodeAudioData(b, res, rej)));
+  // не загрузился телефонный вариант – берём оригинал; не загрузился и он – не запоминаем провал, попробуем в следующий раз
+  const p = load(url).catch(() => (url !== FILE_SOUNDS[name] ? load(FILE_SOUNDS[name]) : Promise.reject()))
+    .catch(() => { fileBuffers.delete(name); return null; });
   fileBuffers.set(name, p);
   return p;
 }
 
 // Вибрация к звукам (на «страшных» звуках – обязательно)
+// Импульсы не короче ~100 мс: на многих телефонах (Xiaomi и др.) мотор не успевает раскрутиться за 40–70 мс
 const VIBRO = {
   'вибрация': [400, 150, 400],
-  'сердце': [70, 150, 90, 680, 70, 150, 90, 680, 70, 150, 90],
-  'стук': [60, 220, 60, 220, 60],
-  'шаги': [40, 510, 40, 510, 40, 510, 40],
-  'помехи': [30, 40, 50, 30, 80, 40, 30],
+  'сердце': [120, 140, 150, 600, 120, 140, 150, 600, 120, 140, 150],
+  'сердце-быстро': [110, 110, 140, 300, 110, 110, 140, 300, 110, 110, 140, 300, 110, 110, 140],
+  'стук': [110, 200, 110, 200, 110],
+  'стук-два': [120, 180, 120],
+  'стук-два-медленно': [160, 700, 160],
+  'стук-медленно': [160, 600, 160, 600, 160],
+  'шаги': [90, 460, 90, 460, 90, 460, 90],
+  'помехи': [60, 40, 80, 30, 120, 40, 60],
   'гул': [800],
   'удар': [500],
   'финал': [200, 100, 600],
+  'скрежет': [300, 80, 400, 80, 300],
+  'скрип': [250, 100, 350],
+  'колокол': [600, 300, 600],
+  'шёпот': [80, 120, 80, 120, 80],
+  'выключатель': [120],
 };
 const FX_VIBRO = { 'тряска': [250, 60, 250, 60, 300], 'помехи': [30, 40, 60, 30, 90], 'сбой': [40, 30, 80, 30, 120], 'вспышка': [350] };
 
 export function vibrate(pattern) {
-  if (!settings.vibration || !navigator.vibrate || !pattern) return;
-  try { navigator.vibrate(pattern); } catch (e) { /* нет вибрации */ }
+  if (!settings.vibration || !pattern) return;
+  if (navigator.vibrate) {
+    try { navigator.vibrate(pattern); } catch (e) { /* нет вибрации */ }
+    return;
+  }
+  iosHaptics(pattern);
+}
+
+// iPhone не умеет navigator.vibrate. В Safari iOS 18+ короткий «тик» отдачи даёт нажатие на переключатель
+// <input type="checkbox" switch> – им повторяем рисунок вибрации: один тик на каждый импульс (не больше 6)
+let hapticLabel = null;
+function iosHaptics(pattern) {
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent || '') && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return;
+  try {
+    if (!hapticLabel) {
+      hapticLabel = document.createElement('label');
+      hapticLabel.setAttribute('aria-hidden', 'true');
+      hapticLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.setAttribute('switch', '');
+      hapticLabel.append(input);
+      document.body.append(hapticLabel);
+    }
+    const p = Array.isArray(pattern) ? pattern : [pattern];
+    let at = 0, ticks = 0;
+    for (let i = 0; i < p.length && ticks < 6; i += 2) {
+      setTimeout(() => hapticLabel && hapticLabel.click(), at);
+      // длинный импульс – два тика подряд, чтобы «гудело» дольше
+      if (p[i] >= 300 && ticks < 5) { setTimeout(() => hapticLabel && hapticLabel.click(), at + 90); ticks++; }
+      ticks++;
+      at += (p[i] || 0) + (p[i + 1] || 0);
+    }
+  } catch (e) { /* нет отдачи */ }
 }
 
 export function vibrateForEffect(name) {
