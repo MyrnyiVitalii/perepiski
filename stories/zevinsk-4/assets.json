@@ -9,5 +9,7 @@
  "жители_машут.jpg": "../zevinsk-common/residents_wave.jpg",
  "фон_кладбище.jpg": "../zevinsk-common/bg_cemetery.jpg",
  "фон_улица_день.jpg": "../zevinsk-common/bg_street_day.jpg",
- "фон_автобус_день.jpg": "../zevinsk-common/bg_bus_day.jpg"
+ "фон_автобус_день.jpg": "../zevinsk-common/bg_bus_day.jpg",
+ "список.jpg": "../zevinsk-common/class_list.jpg",
+ "фон_церковь.jpg": "../zevinsk-common/bg_church.jpg"
 }
