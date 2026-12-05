@@ -713,12 +713,14 @@ button.back-to-choices svg { width: 24px; height: 24px; }
 /* Голос снаружи: [голос 🚪 За дверью · голос мамы | текст] – облако, как в комиксах ужасов, замкнутое, посередине */
 .outvoice { margin: 12px auto 14px; width: fit-content; min-width: 190px; max-width: min(88%, 390px); text-align: center; }
 .outvoice.new { animation: ov-in .5s cubic-bezier(.2, .9, .2, 1) both; }
-@keyframes ov-in { 0% { opacity: 0; transform: scale(.9); filter: blur(4px); } 60% { opacity: 1; transform: translateX(-4px); }
+@keyframes ov-in { 0% { opacity: 0; transform: scale(.9); } 60% { opacity: 1; transform: translateX(-4px); }
   75% { transform: translateX(3px); } 88% { transform: translateX(-2px); } 100% { transform: none; } }
 .ov-who { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #c0636a; margin: 0 0 6px; }
 .ov-ball { position: relative; padding: 18px 26px; }
 .ov-bg { position: absolute; inset: 0; background: #0b0001; border: 2px solid #a1141d;
   border-radius: 48% 52% 46% 54% / 55% 45% 58% 42%; filter: url(#ov-wobble); box-shadow: 0 0 24px rgba(200, 20, 30, .45); }
+.ov-ghost { visibility: hidden; }
+.ov-live { position: absolute; inset: 0; }
 .ov-text { position: relative; min-height: 1.35em; font-family: 'IntroTitle', Georgia, serif; font-style: italic; font-size: 1.12em;
   line-height: 1.35; color: #fff0f0; text-align: center; }
 

@@ -358,16 +358,29 @@ export async function openChat(root, rec, { onExit, onNext }) {
       h('div', { class: 'ov-ball' }, h('div', { class: 'ov-bg' }), textEl));
     const chars = [...emo(full)];
     if (!animate || !chars.length) { textEl.textContent = chars.join(''); return box; }
-    let i = 0;
-    textEl.textContent = '';
-    const timer = setInterval(() => {
+    // Размер облака задаётся сразу полным текстом (невидимым), а буквы проявляются поверх.
+    // Так облако не растёт на каждой букве: нет перерисовки «дрожащей» рамки и прыжков ленты (исправлено 05.12.2026).
+    const ghost = h('span', { class: 'ov-ghost' }, chars.join(''));
+    const live = h('span', { class: 'ov-live' });
+    textEl.replaceChildren(ghost, live);
+    // Вся фраза проявляется примерно за секунду, даже длинная; нажатие – сразу целиком
+    const step = Math.max(12, Math.min(40, Math.round(1100 / chars.length)));
+    let i = 0, timer = 0;
+    const finish = () => {
+      clearInterval(timer);
+      if (voiceAnim && voiceAnim.finish === finish) voiceAnim = null;
+      textEl.textContent = chars.join('');
+    };
+    timer = setInterval(() => {
       i += 1;
-      textEl.textContent = chars.slice(0, i).join('');
-      if (i >= chars.length) clearInterval(timer);
-      if (nearBottom()) scrollDown(false);
-    }, 45);
+      live.textContent = chars.slice(0, i).join('');
+      if (i >= chars.length) finish();
+    }, step);
+    if (voiceAnim) voiceAnim.finish();
+    voiceAnim = { finish };
     return box;
   }
+  let voiceAnim = null; // облако голоса, которое ещё проявляется
 
   function renderItem(item, prev, next, read, animate) {
     if (hiddenBySettings(item)) return null;
@@ -708,6 +721,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
   function renderAll() {
     gen += 1;
     cancelTyping();
+    if (voiceAnim) voiceAnim.finish();
     vanishing.clear();
     vanishDone();
     rows.clear();
@@ -1025,6 +1039,8 @@ export async function openChat(root, rec, { onExit, onNext }) {
   let busy = false;
   async function onTap(fromStart = false) {
     if (typing) { typing.done(); return; }
+    // облако голоса ещё проявляется – первое нажатие показывает текст целиком
+    if (voiceAnim) { voiceAnim.finish(); return; }
     if (busy) return;
     // сообщение с [удалит] ещё не удалилось – нажатия не работают (просьба Виталика 26.11.2026)
     if (vanishWait) return;
