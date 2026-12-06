@@ -89,6 +89,14 @@ export class Engine {
       bg: snap.bg || '', pinned: snap.pinned ?? null, composing: snap.composing ?? null, call: snap.call || null, dark: !!snap.dark,
     });
     s.log.length = snap.logLen;
+    // После отката номера сообщений выдаются заново. Убираем то, что было привязано к откатанным сообщениям:
+    // открытые спойлеры и скрытые фото, мои реакции, ответы и закреп – иначе они «прилипали» к новым сообщениям (06.12.2026)
+    const maxId = s.seq;
+    for (const key of ['myReact', 'myReply']) {
+      if (s[key]) for (const id of Object.keys(s[key])) if (+id > maxId) delete s[key][id];
+    }
+    if (s.opened) for (const k of Object.keys(s.opened)) if (parseInt(k, 10) > maxId) delete s.opened[k];
+    if (s.myPin && s.myPin > maxId) delete s.myPin;
   }
 
   backOne() {

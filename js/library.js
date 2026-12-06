@@ -11,6 +11,7 @@ function lastText(log) {
     if (it.t !== 'msg') continue;
     const who = it.me ? '' : it.who + ': ';
     if (it.kind === 'photo') return who + '🖼 ' + (it.text || t('photo'));
+    if (it.kind === 'video') return who + '🎬 ' + (it.text || t('video'));
     if (it.kind === 'audio') return who + '🎤 ' + (it.text || t('voiceMsg'));
     if (it.kind === 'sticker') return who + t('sticker');
     if (it.kind === 'deleted' || it.vanish) return who + t('deleted');

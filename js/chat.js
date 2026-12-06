@@ -1,5 +1,5 @@
 // Экран чата: лента сообщений, тапы, «печатает…», выборы, меню, настройки чата.
-import { h, ICONS, iconBtn, avatar, flashMsg, sheet, viewer, pushOverlay, popOverlay } from './ui.js';
+import { h, ICONS, iconBtn, avatar, flashMsg, sheet, viewer, pushOverlay, popOverlay, askYesNo } from './ui.js';
 import { t, plural } from './i18n.js';
 import { Engine, snippet } from './engine.js';
 import { db } from './storage.js';
@@ -612,7 +612,8 @@ export async function openChat(root, rec, { onExit, onNext }) {
     document.body.append(back);
     pushOverlay(close);
     holder.classList.add('lifted');
-    const top_ = Math.max(70, r.top - 62);
+    // меню не уходит за нижний край экрана (у фото в нём до пяти кнопок)
+    const top_ = Math.max(70, Math.min(r.top - 62, window.innerHeight - pop.offsetHeight - 12));
     pop.style.top = top_ + 'px';
     const w = pop.offsetWidth;
     pop.style.left = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)) + 'px';
@@ -816,6 +817,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
   }
 
   let gen = 0; // меняется при полной перерисовке, чтобы отменить незаконченную анимацию
+  let gone = false; // из чата ушли (см. onLeave в конце) – больше ничего не показываем и не играем
   function renderAll() {
     gen += 1;
     cancelTyping();
@@ -885,7 +887,10 @@ export async function openChat(root, rec, { onExit, onNext }) {
       return;
     }
     const log = rowItems();
-    const prev = log[log.length - 2];
+    // сообщение перед этим: ищем по месту в ленте (кнопка выбора может отправить сразу несколько сообщений –
+    // тогда «предпоследнее в ленте» – не то, и первое из них вставало вплотную к чужому; исправлено 06.12.2026)
+    const at = log.findIndex((x) => x.id === item.id);
+    const prev = at >= 0 ? log[at - 1] : log[log.length - 2];
     if (prev && prev.t === 'msg' && item.t === 'msg' && prev.who === item.who) {
       const pr = rows.get(prev.id);
       if (pr) {
@@ -1020,6 +1025,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
     if (opening.some((n) => n.t === 'transition')) document.body.append(h('div', { class: 'scene-cover' }));
     showIntro(story, async () => {
       introOn = false;
+      if (gone) return;
       // после заставки сами показываем начало
       await onTap(true);
       // Сам показываю хук только в 1-й серии. Со 2-й серии после заставки – одно первое сообщение,
@@ -1136,6 +1142,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
   // ---------- Тап по свободному месту ----------
   let busy = false;
   async function onTap(fromStart = false) {
+    if (gone) return;
     if (typing) { typing.done(); return; }
     // облако голоса ещё проявляется – первое нажатие показывает текст целиком
     if (voiceAnim) { voiceAnim.finish(); return; }
@@ -1218,7 +1225,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
   }
 
   function choose(i, typed) {
-    if (typing || busy || vanishWait) return;
+    if (gone || typing || busy || vanishWait) return;
     { const hid = closedHidden(); if (hid) { nudgeHidden(hid); return; } }
     const ctx = engine.choose(i, typed);
     if (!ctx) return;
@@ -1280,7 +1287,9 @@ export async function openChat(root, rec, { onExit, onNext }) {
         if (settings.sound) play('уведомление');
       }),
       item('palette', t('chatSettings'), openChatSettings),
-      item('restart', t('menuRestart'), () => { if (confirm(t('confirmRestart'))) restart(); }),
+      item('restart', t('menuRestart'), async () => {
+        if (await askYesNo(t('menuRestart'), t('confirmRestart'), { yes: t('yes'), no: t('no'), danger: true })) restart();
+      }),
       item('undo', t('menuBackOne'), backOne),
       item('undoChoice', t('menuBackChoice'), backChoice),
     );
@@ -1404,6 +1413,19 @@ export async function openChat(root, rec, { onExit, onNext }) {
   function barStyle(v) {
     return { width: Math.max(4, v * 10) + '%', background: `hsl(${v * 12}, 70%, 48%)` };
   }
+
+  // Ушли из чата кнопкой «Назад» телефона или жестом браузера (не нашей стрелкой): останавливаем всё,
+  // что иначе продолжало бы играть в списке историй – звонок с вибрацией, голосовое, заставку и хук серии (06.12.2026)
+  const stillHere = () => { const m = location.hash.match(/^#chat\/(.+)$/); return !!m && decodeURIComponent(m[1]) === rec.id; };
+  const onLeave = () => {
+    if (stillHere()) return;
+    window.removeEventListener('hashchange', onLeave);
+    gone = true;
+    gen += 1;
+    hideCall(); stopVoice(); cancelTyping();
+    if (voiceAnim) voiceAnim.finish();
+  };
+  window.addEventListener('hashchange', onLeave);
 
   renderAll();
 }

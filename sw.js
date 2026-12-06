@@ -74,6 +74,14 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(networkFirst(e, req));
 });
 
+// Страница приложения – корень сайта или index.html. Другие страницы (например zvuk.html) хранятся под своим адресом,
+// иначе они записались бы в память на место самого приложения и без интернета открывались бы вместо него (06.12.2026)
+function isAppPage(req) {
+  if (req.mode !== 'navigate') return false;
+  const p = new URL(req.url).pathname, base = new URL(self.registration.scope).pathname;
+  return p === base || p === base + 'index.html';
+}
+
 async function fromCache(req) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match(req, { ignoreSearch: true, ignoreVary: true });
@@ -87,7 +95,7 @@ async function fromCache(req) {
 
 // Сначала сеть (с проверкой свежести, чтобы не ждать 10 минут кэша GitHub), без сети – память
 function networkFirst(e, req) {
-  const cacheKey = req.mode === 'navigate' ? new URL('index.html', self.registration.scope).href : req.url;
+  const cacheKey = isAppPage(req) ? new URL('index.html', self.registration.scope).href : req.url;
   const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(async (res) => {
     netBadUntil = 0;
     netErrorUntil = 0;

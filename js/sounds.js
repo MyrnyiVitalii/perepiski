@@ -344,13 +344,15 @@ export function vibrateForEffect(name) {
 // Сыграть звук по имени: свой загруженный или встроенный
 export async function play(name, { auto = false } = {}) {
   name = (name || '').trim().toLowerCase();
-  if (!name || !settings.sound) return;
+  if (!name) return;
+  // вариант «шаги-улица»: если такого звука нет, берём основной «шаги»
+  const base = name.split('-')[0];
+  // вибрация – отдельный переключатель: она работает и тогда, когда звук выключен (исправлено 06.12.2026)
+  if (!auto) vibrate(VIBRO[name] || VIBRO[base]);
+  if (!settings.sound) return;
   if (auto && !settings.msgSounds) return;
   const a = ctx();
   if (!a) return;
-  // вариант «шаги-улица»: если такого звука нет, берём основной «шаги»
-  const base = name.split('-')[0];
-  if (!auto) vibrate(VIBRO[name] || VIBRO[base]);
   let buf = (await customBuffer(name)) || (await fileBuffer(name));
   if (!buf && base !== name && !SYNTH[name]) { buf = (await customBuffer(base)) || (await fileBuffer(base)); name = base; }
   // iPhone мог усыпить звук (звонок, свернули приложение, играло видео) – ждём, пока проснётся, иначе звук пропадёт

@@ -17,7 +17,7 @@ let openedFromList = false;
 // Демо лежит в папке demo, остальные истории – в stories/<папка>, список в stories/index.json
 async function loadBundled(id, folder, isDemo, v = 1) {
   const [text, map] = await Promise.all([
-    fetch(folder + '/story.txt', { cache: 'no-cache' }).then((r) => r.text()),
+    fetch(folder + '/story.txt', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('Не загрузилась история ' + id + ': ' + r.status); return r.text(); }),
     fetch(folder + '/assets.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
   ]);
   const { story, errors } = parseStory(text);
@@ -58,7 +58,7 @@ function showErrors(rec) {
 
 async function route() {
   // При переходе между экранами закрываем открытые шторки, меню и просмотр фото
-  document.querySelectorAll('.sheet-back, .menu-back, .viewer, .tbc, .scene-cover').forEach((el) => el.remove());
+  document.querySelectorAll('.sheet-back, .menu-back, .viewer, .tbc, .scene-cover, .intro, .scene-cut, .call-banner, .dlg-back').forEach((el) => el.remove());
   clearOverlays();
   if (location.hash === '#notes') {
     await openNotes(root, {
