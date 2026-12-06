@@ -45,3 +45,10 @@ bell.mp3 (24.11.2026): один удар целиком, обрезан пере
 scrape.mp3      [звук скрежет] – «Grating noises by CaspianWagner», Freesound, CC0 (без указания автора) – https://freesound.org/people/CaspianWagner/sounds/702510 (выбор Виталика 02.12.2026)
 knock-two.mp3   [звук стук-два] – первые два удара из knock.mp3 (Pixabay, Universfield), 02.12.2026
 knock-two-slow.mp3 [звук стук-два-медленно] – два удара из knock-slow.mp3 с паузой, 02.12.2026
+
+Серия 5 (выбор Виталика 06.12.2026), все с Freesound, лицензия CC0 (без указания автора). Нарезаны и выровнены до пика −6 дБ. Все варианты – в Звуки_на_выбор\Серия_5.
+chain.mp3        [звук цепь] – «Metallic Gate Sounds» by eqavox, кусок 3,5–7,0 с – https://freesound.org/people/eqavox/sounds/683954/
+steps-stairs.mp3 [звук шаги-лестница] – «Footsteps Walking Stairs» by Solar01, кусок 6–10 с – https://freesound.org/people/Solar01/sounds/662866/
+key.mp3          [звук ключ] – «Key Twist in lock» by KieranKeegan – https://freesound.org/people/KieranKeegan/sounds/418846/
+match.mp3        [звук спичка] – «MatchBox - Strike and Light 03» by JarredGibb – https://freesound.org/people/JarredGibb/sounds/248241/
+pour.mp3         [звук бензин] – «water_bottle_pour_out» by j1987, первые 3,5 с – https://freesound.org/people/j1987/sounds/335759/
