@@ -300,19 +300,51 @@ export async function openChat(root, rec, { onExit, onNext }) {
   // громкость – из настроек звука; если звук в приложении выключен, голосовое всё равно можно послушать нажатием.
   let voicePlaying = null;
   function stopVoice() { if (voicePlaying) { voicePlaying.stop(); voicePlaying = null; } }
+  // Значки как в Telegram: рисуем сами (символ «▶» на части телефонов превращается в цветной смайлик)
+  const VM_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.5 5.3v13.4a1 1 0 0 0 1.52.86l10.7-6.7a1 1 0 0 0 0-1.72L10.02 4.44A1 1 0 0 0 8.5 5.3z"/></svg>';
+  const VM_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4.2" height="14" rx="1.3" fill="currentColor"/><rect x="13.3" y="5" width="4.2" height="14" rx="1.3" fill="currentColor"/></svg>';
+  // Настоящая «волна» по громкости записи (как в Telegram). Не получилось посчитать – остаются случайные полоски.
+  const voiceWaves = new Map();
+  function voiceWave(url, n) {
+    if (voiceWaves.has(url)) return voiceWaves.get(url);
+    const p = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then((buf) => new Promise((res, rej) => {
+        const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!OAC) { rej(new Error('no audio')); return; }
+        const pr = new OAC(1, 2, 44100).decodeAudioData(buf, res, rej);
+        if (pr && pr.catch) pr.catch(rej);
+      }))
+      .then((ab) => {
+        const d = ab.getChannelData(0), step = Math.max(1, Math.floor(d.length / n)), out = [];
+        for (let i = 0; i < n; i++) {
+          let sum = 0, c = 0;
+          for (let j = i * step, end = Math.min(d.length, (i + 1) * step); j < end; j += 16) { sum += d[j] * d[j]; c++; }
+          out.push(Math.sqrt(sum / (c || 1)));
+        }
+        const mx = Math.max(...out) || 1;
+        return out.map((v) => Math.max(0.14, Math.sqrt(v / mx)));
+      })
+      .catch(() => null);
+    voiceWaves.set(url, p);
+    return p;
+  }
+  const voiceHeard = new Set(); // прослушанные голосовые: у них пропадает синяя точка
   function audioEl(file) {
     const url = resolve(file);
     if (!url) return h('div', { class: 'photo-missing' }, `${t('voiceMsg')}: ${file}`);
     let seed = 0; for (const ch of file) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     const bars = [];
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 40; i++) {
       seed = (seed * 1103515245 + 12345) >>> 0;
       const v = 0.25 + ((seed >>> 16) % 1000) / 1000 * 0.75;
       bars.push(h('i', { style: { height: Math.round(v * 100) + '%' } }));
     }
+    voiceWave(url, bars.length).then((w) => { if (w) bars.forEach((b, i) => { b.style.height = Math.round(w[i] * 100) + '%'; }); });
     const wave = h('div', { class: 'vm-wave' }, ...bars);
-    const time = h('div', { class: 'vm-time' }, '0:00');
-    const btn = h('button', { type: 'button', class: 'vm-play', 'aria-label': t('voiceMsg') }, '▶');
+    const time = h('span', { class: 'vm-time' }, '0:00');
+    const dot = h('span', { class: 'vm-dot' });
+    const btn = h('button', { type: 'button', class: 'vm-play', 'aria-label': t('voiceMsg') });
+    btn.innerHTML = VM_PLAY;
     const a = new Audio(); a.preload = 'metadata'; a.src = url;
     const fmt = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
     a.addEventListener('loadedmetadata', () => { time.textContent = fmt(a.duration); });
@@ -322,15 +354,18 @@ export async function openChat(root, rec, { onExit, onNext }) {
       time.textContent = fmt(a.currentTime > 0 && !a.paused ? a.currentTime : a.duration);
     };
     a.addEventListener('timeupdate', paint);
-    const box = h('div', { class: 'voice-msg' }, btn, h('div', { class: 'vm-body' }, wave, time));
-    const ctl = { stop: () => { a.pause(); btn.textContent = '▶'; box.classList.remove('playing'); } };
+    const box = h('div', { class: 'voice-msg' + (voiceHeard.has(url) ? ' heard' : '') }, btn,
+      h('div', { class: 'vm-body' }, wave, h('div', { class: 'vm-meta' }, time, dot)));
+    const ctl = { stop: () => { a.pause(); btn.innerHTML = VM_PLAY; box.classList.remove('playing'); } };
     a.addEventListener('ended', () => { ctl.stop(); a.currentTime = 0; paint(); if (voicePlaying === ctl) voicePlaying = null; });
     box.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!a.paused) { stopVoice(); return; }
       stopVoice();
       a.volume = Math.min(1, Math.max(0, (settings.volume ?? 80) / 100));
-      a.play().then(() => { btn.textContent = '❚❚'; box.classList.add('playing'); voicePlaying = ctl; }).catch(() => {});
+      a.play().then(() => {
+        btn.innerHTML = VM_PAUSE; box.classList.add('playing', 'heard'); voiceHeard.add(url); voicePlaying = ctl;
+      }).catch(() => {});
     });
     return box;
   }
