@@ -58,6 +58,8 @@ body {
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 img { -webkit-user-drag: none; user-select: none; }
+/* в чате по долгому нажатию на фото открывается наше меню («Сохранить фото»), родное меню iPhone не должно лезть поверх */
+.bubble img, .sticker img { -webkit-touch-callout: none; }
 #app { height: 100dvh; }
 
 .icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--icon); flex: none; }

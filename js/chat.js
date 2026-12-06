@@ -268,6 +268,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
     const url = resolve(file);
     if (!url) return h('div', { class: 'photo-missing' }, `${t('photo')}: ${file}`);
     const img = h('img', { src: url, alt: '', draggable: 'false' });
+    img.dataset.file = file;
     img.addEventListener('load', () => { if (nearBottom()) scrollDown(false); });
     // Скрытое фото (как в Telegram): размыто и в «шуме», первое нажатие открывает, второе – на весь экран
     if (item && item.hidden) {
@@ -537,8 +538,53 @@ export async function openChat(root, rec, { onExit, onNext }) {
     play('реакция', { auto: true });
   }
 
-  function openReactPicker(holder) {
+  // ---------- Фото: сохранить, поделиться, скопировать (долгое нажатие на фото, как в Telegram) ----------
+  const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // Файл готовим сразу, как открылось меню: iPhone разрешает «Поделиться» и буфер обмена только прямо в момент нажатия
+  function preparePhoto(img) {
+    let name = String(img.dataset.file || 'photo.jpg').split(/[\\/]/).pop();
+    const ph = { file: null };
+    ph.ready = fetch(img.currentSrc || img.src).then((r) => r.blob()).then((b) => {
+      const type = /^image\//.test(b.type) ? b.type : 'image/jpeg';
+      if (!/\.(jpe?g|png|webp|gif)$/i.test(name)) name += '.' + type.split('/')[1].replace('jpeg', 'jpg');
+      ph.file = new File([b], name, { type });
+    }).catch(() => {});
+    return ph;
+  }
+  const canSharePhoto = (ph) => !!(ph.file && navigator.canShare && navigator.canShare({ files: [ph.file] }));
+  function sharePhoto(ph, hint) {
+    if (!ph.file) { ph.ready.then(() => flashMsg(t(ph.file ? 'photoWait' : 'photoFail'), 3500)); return; }
+    if (!canSharePhoto(ph)) { downloadPhoto(ph); return; }
+    if (hint) flashMsg(t('photoShareHint'), 3500);
+    navigator.share({ files: [ph.file] }).catch((e) => { if (e && e.name !== 'AbortError') downloadPhoto(ph); });
+  }
+  function downloadPhoto(ph) {
+    const u = URL.createObjectURL(ph.file);
+    const a = h('a', { href: u, download: ph.file.name, style: { display: 'none' } });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 30000);
+    flashMsg(t('photoSaved'));
+  }
+  // iPhone кладёт фото в «Фото» только через окно «Поделиться» → «Сохранить изображение»; на остальных – обычная загрузка
+  function savePhoto(ph) {
+    if (!ph.file) { ph.ready.then(() => flashMsg(t(ph.file ? 'photoWait' : 'photoFail'), 3500)); return; }
+    if (IS_IOS && canSharePhoto(ph)) sharePhoto(ph, true); else downloadPhoto(ph);
+  }
+  function copyPhoto(ph) {
+    if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) { flashMsg(t('photoFail'), 3500); return; }
+    // буфер обмена принимает картинки только в PNG
+    const png = ph.ready.then(() => createImageBitmap(ph.file)).then((bmp) => new Promise((res, rej) => {
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+      c.getContext('2d').drawImage(bmp, 0, 0);
+      c.toBlob((b) => (b ? res(b) : rej(new Error('png'))), 'image/png');
+    }));
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+      .then(() => flashMsg(t('photoCopied'))).catch(() => flashMsg(t('photoFail'), 3500));
+  }
+
+  function openReactPicker(holder, photoImg) {
     const id = +holder.dataset.id;
+    const ph = photoImg ? preparePhoto(photoImg) : null;
     const r = holder.getBoundingClientRect();
     const item = engine.state.log.find((x) => x.id === id);
     const bar = h('div', { class: 'react-bar' },
@@ -546,6 +592,9 @@ export async function openChat(root, rec, { onExit, onNext }) {
     const pinnedNow = currentPin() === id;
     const act = (icon, label, fn) => h('button', { type: 'button', onclick: () => { close(); fn(); } }, h('span', { html: ICONS[icon] }), label);
     const actions = h('div', { class: 'react-actions' },
+      ph ? act('download', t('photoSave'), () => savePhoto(ph)) : null,
+      ph && !IS_IOS && navigator.canShare ? act('share', t('photoShare'), () => sharePhoto(ph)) : null,
+      ph ? act('copy', t('photoCopy'), () => copyPhoto(ph)) : null,
       item && !item.me ? act('reply', t('replyAction'), () => setReply(id)) : null,
       act('pin', pinnedNow ? t('unpinAction') : t('pinAction'), () => togglePin(id)),
       item && item.text ? act('copy', t('reactCopy'), () => {
@@ -580,8 +629,11 @@ export async function openChat(root, rec, { onExit, onNext }) {
       if (!e.isPrimary || e.button > 0) return;
       if (e.target.closest('.sheet-back, .menu-back, .choices button, .start-zone, input, textarea, .input-wrap, .send-btn')) return;
       const holder = e.target.closest('.bubble[data-id], .sticker[data-id]');
+      // зажали открытое фото – в меню добавятся «Сохранить фото» и «Копировать фото» (скрытое фото сначала надо открыть)
+      const pimg = holder && e.target.closest('img');
+      const photo = pimg && pimg.dataset.file && !pimg.closest('.photo-spoiler:not(.open)') ? pimg : null;
       g = { x: e.clientX, y: e.clientY, t: performance.now(), holder, mode: null, dx: 0 };
-      if (holder) g.timer = setTimeout(() => { if (g && !g.mode) { const h_ = g.holder; g = null; openReactPicker(h_); } }, LONG_PRESS);
+      if (holder) g.timer = setTimeout(() => { if (g && !g.mode) { const h_ = g.holder; g = null; openReactPicker(h_, photo); } }, LONG_PRESS);
     });
     chat.addEventListener('pointermove', (e) => {
       if (!g) return;
