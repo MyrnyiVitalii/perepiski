@@ -8,6 +8,11 @@
  "автобус.jpg": "../zevinsk-common/bus.jpg",
  "фон_улица_день.jpg": "../zevinsk-common/bg_street_day.jpg",
  "фон_комната_вечер.jpg": "../zevinsk-common/bg_room_evening.jpg",
- "фон_церковь_внутри.jpg": "../zevinsk-common/bg_church.jpg",
- "фон_церковь_внутри_ночь.jpg": "../zevinsk-common/bg_church.jpg"
+ "фон_церковь_внутри.jpg": "../zevinsk-common/bg_church_inside.jpg",
+ "фон_церковь_внутри_ночь.jpg": "../zevinsk-common/bg_church_inside_night.jpg",
+ "книга_на_подушке.jpg": "../zevinsk-common/book_on_pillow.jpg",
+ "под_кроватью.jpg": "../zevinsk-common/under_bed.jpg",
+ "дух_на_стене.jpg": "../zevinsk-common/spirit_wall.jpg",
+ "дух_из_книги.jpg": "../zevinsk-common/spirit_book.jpg",
+ "замок_с_цифрами.jpg": "../zevinsk-common/code_lock.jpg"
 }
