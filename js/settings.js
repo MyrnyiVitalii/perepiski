@@ -191,6 +191,15 @@ export async function soundSection() {
         : 'На iPhone сайты не могут вибрировать – Apple это запрещает. В приложении будут только звуки', 6000);
     } }, 'Проверить вибрацию')),
     slider(t('setVolume'), 'volume', 0, 100),
+    h('div', { class: 'btn-row', style: { margin: '4px 0 10px' } }, h('button', { type: 'button', class: 'btn-small', onclick: async () => {
+      const r = await snd.soundTest();
+      const tech = r.state ? ` (${r.state} · ${r.session} · ${r.volume}%)` : '';
+      flashMsg(r.why === 'no-audio' ? 'Этот браузер не умеет играть звуки приложения. Откройте приложение в Safari или Chrome'
+        : r.why === 'asleep' ? 'Телефон не дал включить звук. Закройте приложение совсем, откройте заново и нажмите ещё раз' + tech
+        : r.why === 'no-file' ? 'Звук не загрузился. Проверьте интернет и нажмите ещё раз' + tech
+        : r.volume < 15 ? 'Сигнал играет, но громкость в приложении почти на нуле – подвиньте ползунок «Громкость» вправо' + tech
+        : 'Сейчас должен прозвучать сигнал. Если тихо – прибавьте громкость кнопками сбоку телефона и отключите наушники или колонку' + (r.sound ? '' : '. В чате звуки сейчас выключены: включите «Звук» выше') + tech, 7000);
+    } }, 'Проверить звук')),
     h('div', { class: 'set-hint small' }, t('soundTry')),
     listBox,
     h('div', { class: 'set-hint small' }, t('soundOwnHint')),

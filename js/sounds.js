@@ -353,6 +353,8 @@ export async function play(name, { auto = false } = {}) {
   if (!auto) vibrate(VIBRO[name] || VIBRO[base]);
   let buf = (await customBuffer(name)) || (await fileBuffer(name));
   if (!buf && base !== name && !SYNTH[name]) { buf = (await customBuffer(base)) || (await fileBuffer(base)); name = base; }
+  // iPhone мог усыпить звук (звонок, свернули приложение, играло видео) – ждём, пока проснётся, иначе звук пропадёт
+  if (a.state !== 'running') await wake(a);
   if (buf) {
     const s = a.createBufferSource();
     s.buffer = buf;
@@ -362,6 +364,60 @@ export async function play(name, { auto = false } = {}) {
   }
   const fn = SYNTH[name];
   if (fn) fn(a.currentTime + 0.02);
+}
+
+function wake(a) {
+  return Promise.race([a.resume().catch(() => {}), new Promise((r) => setTimeout(r, 400))]);
+}
+
+// ---- Голосовые сообщения ----
+// Играют тем же способом, что и все звуки приложения (Web Audio), а не отдельным проигрывателем <audio>:
+// на iPhone этот способ уже разбужен нажатием, громкость из настроек на нём работает (у <audio> на iPhone
+// громкость менять нельзя), и два проигрывателя не глушат друг друга (решение 06.12.2026: «нет звука на телефоне»).
+const voiceBuffers = new Map();
+export function voiceBuffer(url) {
+  if (voiceBuffers.has(url)) return voiceBuffers.get(url);
+  const a = ctx();
+  if (!a) return Promise.resolve(null);
+  const p = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => new Promise((res, rej) => { const pr = a.decodeAudioData(b, res, rej); if (pr && pr.catch) pr.catch(rej); }))
+    .catch(() => { voiceBuffers.delete(url); return null; }); // провал не запоминаем – попробуем при нажатии
+  voiceBuffers.set(url, p);
+  return p;
+}
+// Сыграть голосовое с места offset (секунды). Возвращает { pos(), stop() }; onEnd – когда доиграло само.
+export async function playVoice(buf, offset, onEnd) {
+  const a = ctx();
+  if (!a || !buf) return null;
+  if (a.state !== 'running') await wake(a);
+  const s = a.createBufferSource();
+  s.buffer = buf;
+  s.connect(master);
+  let stopped = false;
+  s.onended = () => { if (!stopped) { stopped = true; if (onEnd) onEnd(); } };
+  const t0 = a.currentTime - offset;
+  s.start(0, offset);
+  return {
+    pos: () => Math.max(0, Math.min(buf.duration, a.currentTime - t0)),
+    stop: () => { if (stopped) return; stopped = true; try { s.stop(); } catch (e) { /* уже остановлен */ } },
+  };
+}
+
+// Кнопка «Проверить звук» в настройках: играет сигнал прямо по нажатию и говорит, что мешает звуку
+export async function soundTest() {
+  const a = ctx();
+  if (!a) return { ok: false, why: 'no-audio' };
+  unlockAudio();
+  await wake(a);
+  const buf = await fileBuffer('уведомление');
+  const info = { state: a.state, session: (navigator.audioSession && navigator.audioSession.type) || 'нет', volume: settings.volume ?? 80, sound: !!settings.sound, file: !!buf };
+  if (a.state !== 'running') return { ok: false, why: 'asleep', ...info };
+  if (!buf) return { ok: false, why: 'no-file', ...info };
+  const s = a.createBufferSource();
+  s.buffer = buf;
+  s.connect(master);
+  s.start();
+  return { ok: true, ...info };
 }
 
 // Заранее загрузить звуки-файлы, чтобы первый звук не опаздывал

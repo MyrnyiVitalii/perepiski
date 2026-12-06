@@ -5,7 +5,7 @@ import { Engine, snippet } from './engine.js';
 import { db } from './storage.js';
 import { settings, saveSettings, paintChatBg, themeSection, backgroundSection, togglesSection, soundSection, emo, hiddenBySettings } from './settings.js';
 import { pickImage, cropAvatar, saveAsset, assetUrl, removeAsset, LIMITS } from './images.js';
-import { play, vibrate, vibrateForEffect, unlockAudio, hapticNow } from './sounds.js';
+import { play, vibrate, vibrateForEffect, unlockAudio, hapticNow, voiceBuffer, playVoice } from './sounds.js';
 import { signalGlitch, tvNoise } from './fx.js';
 import { showIntro, showTransition } from './intro.js';
 
@@ -303,32 +303,19 @@ export async function openChat(root, rec, { onExit, onNext }) {
   // Значки как в Telegram: рисуем сами (символ «▶» на части телефонов превращается в цветной смайлик)
   const VM_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.5 5.3v13.4a1 1 0 0 0 1.52.86l10.7-6.7a1 1 0 0 0 0-1.72L10.02 4.44A1 1 0 0 0 8.5 5.3z"/></svg>';
   const VM_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4.2" height="14" rx="1.3" fill="currentColor"/><rect x="13.3" y="5" width="4.2" height="14" rx="1.3" fill="currentColor"/></svg>';
-  // Настоящая «волна» по громкости записи (как в Telegram). Не получилось посчитать – остаются случайные полоски.
-  const voiceWaves = new Map();
-  function voiceWave(url, n) {
-    if (voiceWaves.has(url)) return voiceWaves.get(url);
-    const p = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      .then((buf) => new Promise((res, rej) => {
-        const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-        if (!OAC) { rej(new Error('no audio')); return; }
-        const pr = new OAC(1, 2, 44100).decodeAudioData(buf, res, rej);
-        if (pr && pr.catch) pr.catch(rej);
-      }))
-      .then((ab) => {
-        const d = ab.getChannelData(0), step = Math.max(1, Math.floor(d.length / n)), out = [];
-        for (let i = 0; i < n; i++) {
-          let sum = 0, c = 0;
-          for (let j = i * step, end = Math.min(d.length, (i + 1) * step); j < end; j += 16) { sum += d[j] * d[j]; c++; }
-          out.push(Math.sqrt(sum / (c || 1)));
-        }
-        const mx = Math.max(...out) || 1;
-        return out.map((v) => Math.max(0.14, Math.sqrt(v / mx)));
-      })
-      .catch(() => null);
-    voiceWaves.set(url, p);
-    return p;
+  // Настоящая «волна» по громкости записи (как в Telegram). Пока запись не загрузилась – случайные полоски.
+  function voiceWave(ab, n) {
+    const d = ab.getChannelData(0), step = Math.max(1, Math.floor(d.length / n)), out = [];
+    for (let i = 0; i < n; i++) {
+      let sum = 0, c = 0;
+      for (let j = i * step, end = Math.min(d.length, (i + 1) * step); j < end; j += 16) { sum += d[j] * d[j]; c++; }
+      out.push(Math.sqrt(sum / (c || 1)));
+    }
+    const mx = Math.max(...out) || 1;
+    return out.map((v) => Math.max(0.14, Math.sqrt(v / mx)));
   }
   const voiceHeard = new Set(); // прослушанные голосовые: у них пропадает синяя точка
+  // Играем через общий звук приложения (sounds.js → playVoice), а не через <audio>: так звук есть на iPhone
   function audioEl(file) {
     const url = resolve(file);
     if (!url) return h('div', { class: 'photo-missing' }, `${t('voiceMsg')}: ${file}`);
@@ -339,33 +326,57 @@ export async function openChat(root, rec, { onExit, onNext }) {
       const v = 0.25 + ((seed >>> 16) % 1000) / 1000 * 0.75;
       bars.push(h('i', { style: { height: Math.round(v * 100) + '%' } }));
     }
-    voiceWave(url, bars.length).then((w) => { if (w) bars.forEach((b, i) => { b.style.height = Math.round(w[i] * 100) + '%'; }); });
     const wave = h('div', { class: 'vm-wave' }, ...bars);
     const time = h('span', { class: 'vm-time' }, '0:00');
     const dot = h('span', { class: 'vm-dot' });
     const btn = h('button', { type: 'button', class: 'vm-play', 'aria-label': t('voiceMsg') });
     btn.innerHTML = VM_PLAY;
-    const a = new Audio(); a.preload = 'metadata'; a.src = url;
     const fmt = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-    a.addEventListener('loadedmetadata', () => { time.textContent = fmt(a.duration); });
-    const paint = () => {
-      const p = a.duration ? a.currentTime / a.duration : 0;
-      bars.forEach((b, i) => b.classList.toggle('on', i / bars.length < p));
-      time.textContent = fmt(a.currentTime > 0 && !a.paused ? a.currentTime : a.duration);
+    let buf = null, player = null, offset = 0, raf = 0, busy = false;
+    const ready = (b) => {
+      if (!b || buf) return;
+      buf = b;
+      time.textContent = fmt(b.duration);
+      const w = voiceWave(b, bars.length);
+      bars.forEach((el, i) => { el.style.height = Math.round(w[i] * 100) + '%'; });
     };
-    a.addEventListener('timeupdate', paint);
+    voiceBuffer(url).then(ready);
+    const paint = () => {
+      const pos = player ? player.pos() : offset, dur = buf ? buf.duration : 0;
+      const p = dur ? pos / dur : 0;
+      bars.forEach((b, i) => b.classList.toggle('on', i / bars.length < p));
+      time.textContent = fmt(pos > 0 ? pos : dur);
+    };
+    const tick = () => { paint(); if (player) raf = requestAnimationFrame(tick); };
     const box = h('div', { class: 'voice-msg' + (voiceHeard.has(url) ? ' heard' : '') }, btn,
       h('div', { class: 'vm-body' }, wave, h('div', { class: 'vm-meta' }, time, dot)));
-    const ctl = { stop: () => { a.pause(); btn.innerHTML = VM_PLAY; box.classList.remove('playing'); } };
-    a.addEventListener('ended', () => { ctl.stop(); a.currentTime = 0; paint(); if (voicePlaying === ctl) voicePlaying = null; });
-    box.addEventListener('click', (e) => {
+    // остановить (пауза): запоминаем место, с него продолжим
+    const ctl = { stop: () => {
+      if (player) { offset = player.pos(); player.stop(); player = null; }
+      cancelAnimationFrame(raf);
+      btn.innerHTML = VM_PLAY; box.classList.remove('playing'); paint();
+    } };
+    box.addEventListener('click', async (e) => {
       e.stopPropagation();
-      if (!a.paused) { stopVoice(); return; }
+      if (busy) return;
+      if (player) { stopVoice(); return; }
       stopVoice();
-      a.volume = Math.min(1, Math.max(0, (settings.volume ?? 80) / 100));
-      a.play().then(() => {
-        btn.innerHTML = VM_PAUSE; box.classList.add('playing', 'heard'); voiceHeard.add(url); voicePlaying = ctl;
-      }).catch(() => {});
+      unlockAudio(); // будим звук прямо в момент нажатия (iPhone)
+      busy = true;
+      try {
+        if (!buf) ready(await voiceBuffer(url));
+        if (!buf) { flashMsg(t('voiceMsg') + ': не загрузилось, проверьте интернет'); return; }
+        if (offset >= buf.duration - 0.05) offset = 0;
+        const pl = await playVoice(buf, offset, () => {
+          player = null; offset = 0; cancelAnimationFrame(raf);
+          btn.innerHTML = VM_PLAY; box.classList.remove('playing'); paint();
+          if (voicePlaying === ctl) voicePlaying = null;
+        });
+        if (!pl) return;
+        player = pl; voicePlaying = ctl;
+        btn.innerHTML = VM_PAUSE; box.classList.add('playing', 'heard'); voiceHeard.add(url);
+        tick();
+      } finally { busy = false; }
     });
     return box;
   }
