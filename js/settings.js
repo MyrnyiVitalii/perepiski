@@ -13,7 +13,6 @@ export const settings = {
   bgBlur: 0,        // размытие фона, 0–20
   bgDim: 0,         // -60 (светлее) … 0 … 60 (темнее)
   typing: true,
-  trustToast: true,
   showTime: true,
   showAvatars: true,
   showEmoji: true,  // смайлики в сообщениях
@@ -139,7 +138,6 @@ export function togglesSection(onChange) {
     h('div', { class: 'set-title' }, t('setOther')),
     toggleRow(t('setIntro'), 'intro', onChange),
     toggleRow(t('setTyping'), 'typing', onChange),
-    toggleRow(t('setTrustToast'), 'trustToast', onChange),
     toggleRow(t('setTime'), 'showTime', onChange),
     toggleRow(t('setAvatars'), 'showAvatars', onChange),
     toggleRow(t('setEmoji'), 'showEmoji', onChange),

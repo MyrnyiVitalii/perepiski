@@ -73,7 +73,6 @@ export async function openChat(root, rec, { onExit, onNext }) {
   const titles = h('div', { class: 'top-titles', onclick: () => openChatInfo() }, titleEl, subEl);
   const top = h('header', { class: 'top' },
     iconBtn('back', () => onExit()), headAva, titles,
-    iconBtn('people', openTrust, 'hide-rec'),
     iconBtn('dots', openMenu, 'hide-rec'),
   );
   headAva.addEventListener('click', () => openChatInfo());
@@ -1102,18 +1101,6 @@ export async function openChat(root, rec, { onExit, onNext }) {
     return Promise.all(waits);
   }
 
-  function showToasts(items) {
-    if (!settings.trustToast) return;
-    items.filter((x) => x.who !== story.me).forEach((x, i) => {
-      setTimeout(() => {
-        const el = h('div', { class: 'toast' },
-          h('span', { class: 'arrow ' + (x.delta >= 0 ? 'up' : 'down') }, x.delta >= 0 ? '▲' : '▼'),
-          t('trustToast', { name: x.who }));
-        toasts.append(el);
-        setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 2200);
-      }, i * 350);
-    });
-  }
 
   // ---------- Тап по свободному месту ----------
   let busy = false;
@@ -1176,7 +1163,6 @@ export async function openChat(root, rec, { onExit, onNext }) {
       }
       ctx.sounds.forEach((n) => play(n));
       ctx.vibro.forEach((p) => vibrate(p));
-      showToasts(ctx.toasts);
       await runEffects(ctx.effects);
       if (myGen !== gen) return;
       if (ctx.choice || s.ended !== null) renderBottom();
@@ -1216,7 +1202,6 @@ export async function openChat(root, rec, { onExit, onNext }) {
     ctx.sounds.forEach((n) => play(n));
     ctx.vibro.forEach((p) => vibrate(p));
     runEffects(ctx.effects);
-    showToasts(ctx.toasts);
   }
 
   // Защита от случайных нажатий: только короткий тап без сдвига пальца и без прокрутки
@@ -1352,25 +1337,10 @@ export async function openChat(root, rec, { onExit, onNext }) {
     soundSection().then((sec) => content.insertBefore(sec, closeBtn));
   }
 
-  // ---------- Персонажи и доверие ----------
-  function openTrust() {
-    const box = h('div', {}, h('h2', {}, t('trustTitle')));
-    for (const name of story.others) {
-      const v = engine.state.trust[name] ?? 5;
-      const c = char(name);
-      box.append(h('button', { class: 'trust-item', type: 'button', onclick: () => { s.close(); openProfile(name); } },
-        avaOf(name),
-        h('div', { class: 'trust-body' },
-          h('div', { class: 'trust-name', style: { color: nameColor(name) } }, name),
-          h('div', { class: 'bar' }, h('i', { style: barStyle(v) }))),
-        h('div', { class: 'trust-val' }, `${v}/10`)));
-    }
-    const s = sheet(box);
-  }
-
+  // ---------- Профиль персонажа ----------
+  // Доверие убрано из приложения целиком (Виталик 08.12.2026: «мне не нужно, я этим не пользуюсь»)
   function openProfile(name) {
     const c = char(name);
-    const v = engine.state.trust[name] ?? 5;
     const big = avaOf(name);
     big.addEventListener('click', () => { const u = avaUrl(name); if (u) viewer(u); });
     const s = sheet(h('div', { class: 'profile' },
@@ -1380,14 +1350,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
         if (await changePhoto(name)) { s.close(); openProfile(name); }
       } }, t('changePhoto')),
       h('div', { class: 'p-section' }, h('div', { class: 'p-label' }, t('about')), c.about || t('noAbout')),
-      h('div', { class: 'p-section' }, h('div', { class: 'p-label' }, `${t('trustLabel')}: ${v}/10`),
-        h('div', { class: 'bar' }, h('i', { style: barStyle(v) }))),
     ));
-  }
-
-  // Полоска доверия: 0 – красная, 5 – жёлтая, 10 – зелёная
-  function barStyle(v) {
-    return { width: Math.max(4, v * 10) + '%', background: `hsl(${v * 12}, 70%, 48%)` };
   }
 
   // Ушли из чата кнопкой «Назад» телефона или жестом браузера (не нашей стрелкой): останавливаем всё,
