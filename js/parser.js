@@ -14,6 +14,7 @@ const HEADER_KEYS = {
   'язык': 'lang',
   'сериал': 'series',
   'серия': 'episode',
+  'снег': 'snow', // «Снег: да» – за сообщениями падает снег (новогодние серии, 08.12.2026)
 };
 
 export function parseStory(text) {

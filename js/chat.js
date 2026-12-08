@@ -97,6 +97,8 @@ export async function openChat(root, rec, { onExit, onNext }) {
     bgLayer, h('div', { class: 'chat-shade' }), sceneA, sceneB, sceneShade, top, pinBar, feed, downBtn, replyBar, bottom, toasts);
   root.replaceChildren(chat);
   paintChatBg(bgLayer);
+  // «Снег: да» в шапке истории – за сообщениями падает снег (новогодние серии, Виталик 08.12.2026)
+  if (/^(да|yes|1)$/i.test(String(story.snow || '').trim())) chat.insertBefore(snowLayer(), top);
 
   let sceneFront = sceneA, sceneCur = null;
   function applySceneBg(instant) {
@@ -1401,4 +1403,45 @@ export async function openChat(root, rec, { onExit, onNext }) {
   window.addEventListener('hashchange', onLeave);
 
   renderAll();
+}
+
+// Падающий снег за сообщениями: мягкие хлопья разного размера, медленно и чуть вбок, как в окне.
+// Слой ниже ленты (сообщения поверх), нажатия не ловит, сам останавливается, когда чат закрыт.
+function snowLayer() {
+  const cv = document.createElement('canvas');
+  cv.className = 'snow-layer';
+  const ctx = cv.getContext('2d');
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let w = 0, hgt = 0, dpr = 1, flakes = [], last = 0;
+  const make = (anyY) => {
+    const r = 0.8 + Math.random() * Math.random() * 3.2; // больше мелких хлопьев, чем крупных
+    return { x: Math.random() * w, y: anyY ? Math.random() * hgt : -10, r,
+      vy: 14 + r * 9 + Math.random() * 8, sway: 8 + Math.random() * 18, ph: Math.random() * 6.28,
+      a: 0.25 + Math.min(0.55, r / 6) };
+  };
+  const fit = () => {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    w = cv.clientWidth; hgt = cv.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr);
+    const n = Math.round((w * hgt) / (calm ? 26000 : 9000));
+    flakes = Array.from({ length: Math.max(20, Math.min(140, n)) }, () => make(true));
+  };
+  const frame = (ts) => {
+    if (!cv.isConnected) return; // чат закрыли – снег больше не нужен
+    if (!w || cv.clientWidth !== w || cv.clientHeight !== hgt) fit();
+    const dt = Math.min(0.05, last ? (ts - last) / 1000 : 0.016); last = ts;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, hgt);
+    for (const f of flakes) {
+      f.ph += dt * 0.9;
+      f.y += f.vy * dt * (calm ? 0.4 : 1);
+      const x = f.x + Math.sin(f.ph) * f.sway;
+      if (f.y > hgt + 6) Object.assign(f, make(false));
+      ctx.globalAlpha = f.a;
+      ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.2832); ctx.fillStyle = '#fff'; ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  return cv;
 }
