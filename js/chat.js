@@ -98,7 +98,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
   root.replaceChildren(chat);
   paintChatBg(bgLayer);
   // «Снег: да» в шапке истории – за сообщениями падает снег (новогодние серии, Виталик 08.12.2026)
-  if (/^(да|yes|1)$/i.test(String(story.snow || '').trim())) chat.insertBefore(snowLayer(), top);
+  if (/^(да|yes|1)$/i.test(String(story.snow || '').trim())) chat.insertBefore(snowLayer(() => engine.state.time), top);
 
   let sceneFront = sceneA, sceneCur = null;
   function applySceneBg(instant) {
@@ -1406,39 +1406,62 @@ export async function openChat(root, rec, { onExit, onNext }) {
 }
 
 // Падающий снег за сообщениями: мягкие хлопья разного размера, медленно и чуть вбок, как в окне.
+// Снег густеет по часам истории (Виталик 08.12.2026): в 14:40 редкие снежинки, к вечеру густо,
+// к полуночи метель с ветром. Время берётся из [время ЧЧ:ММ]; меняется плавно, за несколько секунд.
 // Слой ниже ленты (сообщения поверх), нажатия не ловит, сам останавливается, когда чат закрыт.
-function snowLayer() {
+function snowLevel(time) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(time || ''));
+  if (!m) return 0.3;
+  let t = +m[1] * 60 + +m[2];
+  if (t < 6 * 60) t += 24 * 60; // после полуночи – всё ещё метель
+  const k = Math.max(0, Math.min(1, (t - 14 * 60) / (23.5 * 60 - 14 * 60)));
+  return 0.05 + 0.95 * Math.pow(k, 1.3); // 14:40 ≈ 0.08, 18:47 ≈ 0.44, 23:30 = 1
+}
+function snowLayer(getTime) {
   const cv = document.createElement('canvas');
   cv.className = 'snow-layer';
   const ctx = cv.getContext('2d');
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let w = 0, hgt = 0, dpr = 1, flakes = [], last = 0;
-  const make = (anyY) => {
+  let level = snowLevel(getTime && getTime());
+  const make = (f, anyY) => {
     const r = 0.8 + Math.random() * Math.random() * 3.2; // больше мелких хлопьев, чем крупных
-    return { x: Math.random() * w, y: anyY ? Math.random() * hgt : -10, r,
+    return Object.assign(f || {}, { x: Math.random() * (w + 80) - 40, y: anyY ? Math.random() * hgt : -10 - Math.random() * 30, r,
       vy: 14 + r * 9 + Math.random() * 8, sway: 8 + Math.random() * 18, ph: Math.random() * 6.28,
-      a: 0.25 + Math.min(0.55, r / 6) };
+      a: 0.25 + Math.min(0.55, r / 6) });
   };
   const fit = () => {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     w = cv.clientWidth; hgt = cv.clientHeight;
     cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr);
-    const n = Math.round((w * hgt) / (calm ? 26000 : 9000));
-    flakes = Array.from({ length: Math.max(20, Math.min(140, n)) }, () => make(true));
+    const n = Math.round((w * hgt) / (calm ? 2600 : 700)); // столько снежинок в метель
+    flakes = Array.from({ length: Math.max(40, Math.min(calm ? 120 : 420, n)) }, () => make(null, true));
+    const on = Math.round(level * flakes.length);
+    flakes.forEach((f, i) => { f.on = i < on; });
   };
   const frame = (ts) => {
     if (!cv.isConnected) return; // чат закрыли – снег больше не нужен
     if (!w || cv.clientWidth !== w || cv.clientHeight !== hgt) fit();
     const dt = Math.min(0.05, last ? (ts - last) / 1000 : 0.016); last = ts;
+    const target = snowLevel(getTime && getTime());
+    level += Math.max(-dt * 0.12, Math.min(dt * 0.12, target - level)); // плавно, ~5 с на большой шаг
+    const on = Math.round(level * flakes.length);
+    const wind = level * level * 70;            // ветер вбок – только ближе к метели
+    const fast = (1 + level * 0.9) * (calm ? 0.4 : 1);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, hgt);
-    for (const f of flakes) {
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      if (!f.on) { if (i < on) { make(f, false); f.on = true; } else continue; } // новая снежинка – сверху
       f.ph += dt * 0.9;
-      f.y += f.vy * dt * (calm ? 0.4 : 1);
+      f.y += f.vy * dt * fast;
+      f.x += wind * dt * (0.6 + f.r / 4);
+      if (f.x > w + 40) f.x -= w + 80; // ветер унёс вправо – снежинка заходит слева на той же высоте
       const x = f.x + Math.sin(f.ph) * f.sway;
-      if (f.y > hgt + 6) Object.assign(f, make(false));
+      if (f.y > hgt + 6) { if (i < on) make(f, false); else f.on = false; continue; } // лишняя снежинка падает до низа и исчезает
       ctx.globalAlpha = f.a;
-      ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.2832); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.2832); ctx.fill();
     }
     requestAnimationFrame(frame);
   };
