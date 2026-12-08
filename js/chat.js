@@ -18,6 +18,21 @@ const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '😱', '🔥', '�
 
 export const carryKey = (series, episode) => `carry|${series.toLowerCase()}|${episode}`;
 
+// Картинки открытой истории грузим заранее, по 3 сразу, в порядке из assets.json (= порядок в истории):
+// пока Ира читает первые сообщения, следующие фото уже в памяти телефона и показываются сразу (08.12.2026)
+function preloadImages(urls) {
+  const list = urls.filter((u) => /\.(jpe?g|png|webp|gif)$/i.test(u));
+  let i = 0;
+  const next = () => {
+    if (i >= list.length) return;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = img.onerror = next;
+    img.src = list[i++];
+  };
+  for (let k = 0; k < 3; k++) next();
+}
+
 export async function openChat(root, rec, { onExit, onNext }) {
   // при выходе из чата убрать звонок и остановить голоса
   document.querySelectorAll('.call-banner').forEach((el) => el.remove());
@@ -25,6 +40,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
     onExit = (...a) => { hideCall(); stopVoice(); return ex && ex(...a); };
     onNext = nx && ((...a) => { hideCall(); stopVoice(); return nx(...a); }); }
   const { story, resolve } = rec;
+  preloadImages(rec.files || []);
   let saved = null;
   try { saved = await db.get('progress', rec.id); } catch (e) { /* нет сохранения */ }
   if (saved && rec.sig && saved.sig !== rec.sig) saved = null; // историю изменили – начинаем с начала

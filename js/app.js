@@ -25,6 +25,7 @@ async function loadBundled(id, folder, isDemo, v = 1) {
   return {
     id, isDemo, story, errors, sig: textSig(text), v,
     resolve: (file) => (file && map[file] ? folder + '/' + map[file] : ''),
+    files: Object.values(map).map((v) => folder + '/' + v), // все картинки истории – чтобы заранее загрузить, пока читают
   };
 }
 
