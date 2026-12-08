@@ -1,4 +1,5 @@
 // Мелкие помощники для построения экрана.
+import { t } from './i18n.js';
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -104,17 +105,20 @@ window.addEventListener('popstate', () => {
 export const hasOverlay = () => overlays.length > 0;
 
 // Свайп вниз закрывает окошко (как в Telegram)
-function swipeDownToClose(el, close, handle = el) {
+// enabled – можно ли сейчас тянуть вниз (в просмотре фото – нельзя, пока фото приближено или его держат двумя пальцами)
+function swipeDownToClose(el, close, handle = el, enabled = () => true) {
   let st = null;
   handle.addEventListener('pointerdown', (e) => {
     // если окошко прокручено вниз, сначала пусть прокрутится к началу
-    if (el.scrollTop > 0 || e.target.closest('input, .slider, .theme-list')) { st = null; return; }
+    if (!enabled() || el.scrollTop > 0 || e.target.closest('input, .slider, .theme-list')) { st = null; return; }
     st = { y: e.clientY, x: e.clientX, t: performance.now(), dy: 0 };
   });
   handle.addEventListener('pointermove', (e) => {
     if (!st) return;
+    if (!enabled()) { if (st.drag) el.style.transform = ''; st = null; return; }
     st.dy = e.clientY - st.y;
     if (st.dy > 0 && Math.abs(e.clientX - st.x) < st.dy && el.scrollTop <= 0) {
+      st.drag = true;
       el.style.transition = 'none';
       el.style.transform = `translateY(${st.dy}px)`;
     }
@@ -123,8 +127,8 @@ function swipeDownToClose(el, close, handle = el) {
     if (!st) return;
     const fast = st.dy > 40 && performance.now() - st.t < 250;
     el.style.transition = '';
-    if (st.dy > 120 || fast) close();
-    else el.style.transform = '';
+    if (st.drag && (st.dy > 120 || fast)) close();
+    else if (st.drag) el.style.transform = '';
     st = null;
   };
   handle.addEventListener('pointerup', end);
@@ -153,7 +157,8 @@ export function sheet(content, onClose) {
 export function viewer(url, isVideo = false) {
   const media = isVideo
     ? h('video', { src: url, controls: true, autoplay: true, playsinline: true })
-    : h('img', { src: url, alt: '' });
+    : h('img', { src: url, alt: '', draggable: 'false' });
+  let v = null;
   let closed = false;
   const close = (fromBack) => {
     if (closed) return;
@@ -162,13 +167,115 @@ export function viewer(url, isVideo = false) {
     if (fromBack !== true) popOverlay(close);
   };
   const btn = h('button', { type: 'button', class: 'viewer-close', onclick: () => close() }, '✕');
-  const v = h('div', { class: 'viewer', onclick: (e) => { if (e.target === v || (!isVideo && !moved)) close(); } }, media, btn);
-  let moved = false, sx = 0, sy = 0;
-  v.addEventListener('pointerdown', (e) => { moved = false; sx = e.clientX; sy = e.clientY; });
-  v.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) moved = true; });
-  swipeDownToClose(media, close, v);
+  if (isVideo) {
+    v = h('div', { class: 'viewer', onclick: (e) => { if (e.target === v) close(); } }, media, btn);
+    swipeDownToClose(media, close, v);
+    document.body.append(v);
+    pushOverlay(close);
+    return;
+  }
+  v = h('div', { class: 'viewer zoomable' }, media, btn);
+  const zoom = photoZoom(media, v, close);
+  swipeDownToClose(media, close, v, zoom.canSwipe);
+  // Подсказка «как приблизить» – первые три раза (Виталик 08.12.2026 попросил приближение фото)
+  try {
+    const n = +(localStorage.getItem('zoomHintShown') || 0);
+    if (n < 3) {
+      localStorage.setItem('zoomHintShown', String(n + 1));
+      v.append(h('div', { class: 'viewer-hint' }, t('zoomHint')));
+    }
+  } catch { /* без памяти – без подсказки */ }
   document.body.append(v);
   pushOverlay(close);
+}
+
+// Приближение фото в просмотре (08.12.2026): двумя пальцами, двойным нажатием (2,5×) или колёсиком мыши;
+// приближенное фото двигается пальцем. Одно нажатие по неприближенному фото закрывает просмотр (как раньше),
+// по приближенному – ничего не делает. Тянуть вниз, чтобы закрыть, можно только без приближения.
+function photoZoom(img, v, close) {
+  const MAX = 5, DOUBLE = 2.5;
+  let z = 1, x = 0, y = 0;
+  const pts = new Map();
+  let pinch = null, pan = null, moved = false, multi = false, lastTap = 0, tapTimer = 0;
+  const center = () => { const r = v.getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; };
+  const clamp = () => {
+    const mx = Math.max(0, (img.offsetWidth * z - v.clientWidth) / 2);
+    const my = Math.max(0, (img.offsetHeight * z - v.clientHeight) / 2);
+    x = Math.min(mx, Math.max(-mx, x));
+    y = Math.min(my, Math.max(-my, y));
+  };
+  const apply = (anim) => {
+    img.style.transition = anim ? 'transform .22s ease-out' : 'none';
+    img.style.transform = z === 1 && !x && !y ? '' : `translate(${x}px, ${y}px) scale(${z})`;
+    v.classList.toggle('zoomed', z > 1);
+  };
+  // приблизить до nz так, чтобы точка (px, py) под пальцем осталась на месте
+  const zoomAt = (nz, px, py, anim) => {
+    nz = Math.min(MAX, Math.max(1, nz));
+    const { cx, cy } = center();
+    x = (px - cx) - (px - cx - x) * nz / z;
+    y = (py - cy) - (py - cy - y) * nz / z;
+    z = nz;
+    if (z < 1.02) { z = 1; x = 0; y = 0; }
+    clamp();
+    apply(anim);
+  };
+  const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; };
+
+  v.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.viewer-close')) return;
+    v.setPointerCapture?.(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { moved = false; multi = false; pan = { sx: e.clientX, sy: e.clientY, x, y }; }
+    if (pts.size === 2) { multi = true; pan = null; const g = two(); pinch = { ...g, z, x, y }; }
+  });
+  v.addEventListener('pointermove', (e) => {
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pinch && pts.size >= 2) {
+      const g = two();
+      const nz = Math.min(MAX, Math.max(1, pinch.z * g.d / pinch.d));
+      const { cx, cy } = center();
+      x = (pinch.mx - cx) - (pinch.mx - cx - pinch.x) * nz / pinch.z + (g.mx - pinch.mx);
+      y = (pinch.my - cy) - (pinch.my - cy - pinch.y) * nz / pinch.z + (g.my - pinch.my);
+      z = nz;
+      clamp();
+      apply(false);
+      moved = true;
+    } else if (pan) {
+      const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy;
+      if (Math.hypot(dx, dy) > 8) moved = true;
+      if (z > 1) { x = pan.x + dx; y = pan.y + dy; clamp(); apply(false); }
+    }
+  });
+  const up = (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinch = null;
+    if (pts.size === 1) { const [q] = [...pts.values()]; pan = { sx: q.x, sy: q.y, x, y }; }
+    if (pts.size > 0) return;
+    pan = null;
+    if (z < 1.02 && (x || y || z !== 1)) { z = 1; x = 0; y = 0; apply(true); }
+    if (e.type !== 'pointerup' || moved || multi) return;
+    // нажатие: двойное – приблизить/отдалить, одиночное по неприближенному фото – закрыть
+    const now = performance.now();
+    if (now - lastTap < 320) {
+      clearTimeout(tapTimer); lastTap = 0;
+      if (z > 1) { z = 1; x = 0; y = 0; apply(true); } else zoomAt(DOUBLE, e.clientX, e.clientY, true);
+      return;
+    }
+    lastTap = now;
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => { if (z === 1) close(); }, 320);
+  };
+  v.addEventListener('pointerup', up);
+  v.addEventListener('pointercancel', up);
+  v.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(z * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX, e.clientY, false); }, { passive: false });
+  // Safari: свои жесты «щипок» не должны приближать всю страницу
+  v.addEventListener('gesturestart', (e) => e.preventDefault());
+  v.addEventListener('gesturechange', (e) => e.preventDefault());
+  return { canSwipe: () => z === 1 && pts.size <= 1 };
 }
 
 // Окошко-вопрос с кнопками «Да» / «Нет» (вместо стандартного confirm браузера).

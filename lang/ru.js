@@ -115,6 +115,7 @@ export default {
   you: 'вы',
   toBeContinuedWord: 'Продолжение следует',
   tapToOpen: 'Нажмите, чтобы открыть',
+  zoomHint: 'Приблизить – двумя пальцами или двойным нажатием',
   copied: 'Скопировано',
 
   episodeEnd: 'Конец {n}-й серии',
