@@ -76,6 +76,13 @@ export async function openChat(root, rec, { onExit, onNext }) {
   };
   const avaUrl = (name) => custom.get(name) || resolve(char(name).avatar);
   const avaOf = (name) => { const c = char(name); return avatar(avaUrl(name), c.name, nameColor(name)); };
+  // Аватарка у сообщения: нажатие открывает профиль героя (фото, имя, «О себе»; фото в профиле – на весь экран). Виталик 08.12.2026
+  const msgAva = (name) => {
+    const a = avaOf(name);
+    a.classList.add('msg-ava');
+    a.addEventListener('click', (e) => { e.stopPropagation(); openProfile(name); });
+    return a;
+  };
   const chatAvaUrl = () => custom.get(CHAT_KEY) || resolve(story.chatAvatar);
   const headAvatar = () => (story.isGroup
     ? avatar(chatAvaUrl(), story.chatTitle, '#5c6bc0')
@@ -479,7 +486,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
     const runStart = !(prev && prev.t === 'msg' && prev.who === item.who);
     const runEnd = !(next && next.t === 'msg' && next.who === item.who);
     const row = h('div', { class: `row ${item.me ? 'out' : 'in'}${runStart ? ' run-start' : ''}${runEnd ? ' run-end' : ''}${animate ? ' new' : ''}` });
-    if (!item.me && story.isGroup) row.append(runEnd ? avaOf(item.who) : h('div', { class: 'ava spacer' }));
+    if (!item.me && story.isGroup) row.append(runEnd ? msgAva(item.who) : h('div', { class: 'ava spacer' }));
 
     const c = char(item.who);
     const nameEl = (!item.me && story.isGroup && runStart) ? h('div', { class: 'name', style: { color: nameColor(item.who) } }, item.who) : null;
@@ -1239,7 +1246,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
       if (performance.now() - d.t > TAP_MAX_TIME) return;
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_MAX_MOVE) return;
       if (Math.abs(feed.scrollTop - d.scroll) > 2) return;
-      if (e.target.closest('.bubble:not(.typing-row .bubble), .sticker, button, a, input, .endcard, .choice-zone, .start-zone')) return;
+      if (e.target.closest('.bubble:not(.typing-row .bubble), .sticker, button, a, input, .endcard, .choice-zone, .start-zone, .msg-ava')) return;
       const sel = window.getSelection();
       if (sel && sel.toString()) return;
       onTap();
