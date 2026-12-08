@@ -1026,36 +1026,9 @@ export async function openChat(root, rec, { onExit, onNext }) {
     showIntro(story, async () => {
       introOn = false;
       if (gone) return;
-      // после заставки сами показываем начало
+      // после заставки сами показываем только первое сообщение, дальше всё по нажатию – во всех сериях
+      // (Виталик 08.12.2026: автопоказ хука в 1-й серии убран)
       await onTap(true);
-      // Сам показываю хук только в 1-й серии. Со 2-й серии после заставки – одно первое сообщение,
-      // дальше только по нажатию (просьба Виталика 03.12.2026)
-      if (story.series && story.episode > 1) return;
-      // Хук в начале показываем целиком сам, с паузами: сообщения первой сцены, плашка «За шесть часов до этого»,
-      // затемнение с местом следующей сцены и её первое сообщение. Не больше 6 сообщений хука и до первого выбора.
-      const firstScene = story.sceneOrder[0];
-      const count = (t) => engine.state.log.filter((x) => x.t === t).length;
-      const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-      const myGen = gen;
-      for (let i = 0; i < 20; i++) {
-        const last = engine.state.log[engine.state.log.length - 1];
-        if (engine.state.atChoice || engine.state.ended !== null) break;
-        // в новой сцене останавливаемся на её первом сообщении (до него – плашка с датой, она не в счёт)
-        if (engine.state.scene !== firstScene && last && last.t !== 'date') break;
-        if (engine.state.scene === firstScene && count('msg') >= 6) break;
-        // перед сменой сцены (дальше в этой сцене только переход) – пауза 2,5 с (просьба Иры), чтобы хук «повисел»
-        const sc = story.scenes[engine.state.scene];
-        let k = engine.state.index;
-        let cut = false; // впереди затемнение – тоже пауза длиннее
-        while (sc && k < sc.items.length && !['msg', 'date', 'system', 'voice', 'choice', 'jump', 'end'].includes(sc.items[k].t)) { if (sc.items[k].t === 'transition') cut = true; k++; }
-        const sceneEnds = cut || !sc || k >= sc.items.length || sc.items[k].t === 'jump';
-        // хук кончился: дальше затемнение – ждём нажатия, чтобы успеть дочитать (просьба Виталика 28.11.2026)
-        if (sceneEnds) break;
-        await pause(last && last.t === 'date' ? 1600 : 1100);
-        if (vanishWait) await vanishWait.promise; // в хуке тоже ждём, пока сообщение с [удалит] удалится
-        if (myGen !== gen) return;
-        await onTap();
-      }
     });
   }
 
