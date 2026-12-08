@@ -96,7 +96,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
   const titles = h('div', { class: 'top-titles', onclick: () => openChatInfo() }, titleEl, subEl);
   const top = h('header', { class: 'top' },
     iconBtn('back', () => onExit()), headAva, titles,
-    iconBtn('dots', openMenu, 'hide-rec'),
+    iconBtn('dots', openMenu),
   );
   headAva.addEventListener('click', () => openChatInfo());
   // Закреплённое сообщение под шапкой
@@ -109,14 +109,13 @@ export async function openChat(root, rec, { onExit, onNext }) {
     h('span', { html: ICONS.down }), downCount);
   const replyBar = h('div', { class: 'reply-bar' });
   const bottom = h('div', { class: 'bottom' });
-  const toasts = h('div', { class: 'toasts' });
   const bgLayer = h('div', { class: 'chat-bg' });
   // Фоны сцен ([фон ...]): два слоя, чтобы новый фон плавно проявлялся поверх старого
   const sceneA = h('div', { class: 'scene-bg' });
   const sceneB = h('div', { class: 'scene-bg' });
   const sceneShade = h('div', { class: 'scene-shade' });
   const chat = h('div', { class: 'chat' },
-    bgLayer, h('div', { class: 'chat-shade' }), sceneA, sceneB, sceneShade, top, pinBar, feed, downBtn, replyBar, bottom, toasts);
+    bgLayer, h('div', { class: 'chat-shade' }), sceneA, sceneB, sceneShade, top, pinBar, feed, downBtn, replyBar, bottom);
   root.replaceChildren(chat);
   paintChatBg(bgLayer);
   // «Снег: да» в шапке истории – за сообщениями падает снег (новогодние серии, Виталик 08.12.2026)
@@ -803,26 +802,6 @@ export async function openChat(root, rec, { onExit, onNext }) {
     const s = sheet(box);
   }
 
-  // ---------- Конец серии: «Продолжение следует…» ----------
-  // Чёрный экран не исчезает сам: надпись «дышит», а закрывается только нажатием
-  function showToBeContinued() {
-    const text = h('div', { class: 'tbc-text' }, t('toBeContinuedWord'), h('span', { class: 'tbc-dots' }, h('i', {}, '.'), h('i', {}, '.'), h('i', {}, '.')));
-    const ov = h('div', { class: 'tbc' }, text);
-    const shownAt = performance.now();
-    let closed = false;
-    const close = (fromBack) => {
-      if (closed) return;
-      closed = true;
-      ov.remove();
-      if (fromBack !== true) popOverlay(close);
-    };
-    // случайное касание в первую секунду не закрывает
-    ov.addEventListener('click', () => { if (performance.now() - shownAt > 1000) close(); });
-    document.body.append(ov);
-    pushOverlay(close);
-    play('финал');
-  }
-
   async function saveCarry() {
     if (!story.series) return;
     const s = engine.state;
@@ -1386,6 +1365,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
     gen += 1;
     hideCall(); stopVoice(); cancelTyping();
     if (voiceAnim) voiceAnim.finish();
+    useSoundSet(null); // свой набор звуков сериала – только пока открыт его чат (иначе в настройках списка играли бы звуки «Платы»)
   };
   window.addEventListener('hashchange', onLeave);
 

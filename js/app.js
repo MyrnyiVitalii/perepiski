@@ -59,7 +59,7 @@ function showErrors(rec) {
 
 async function route() {
   // При переходе между экранами закрываем открытые шторки, меню и просмотр фото
-  document.querySelectorAll('.sheet-back, .menu-back, .viewer, .tbc, .scene-cover, .intro, .scene-cut, .call-banner, .dlg-back').forEach((el) => el.remove());
+  document.querySelectorAll('.sheet-back, .menu-back, .viewer, .scene-cover, .intro, .scene-cut, .call-banner, .dlg-back').forEach((el) => el.remove());
   clearOverlays();
   if (location.hash === '#notes') {
     await openNotes(root, {

@@ -41,20 +41,12 @@ export default {
   menuRestart: 'Начать заново',
   menuBackOne: 'Назад на 1 сообщение',
   menuBackChoice: 'Назад к прошлому выбору',
-  menuRecord: 'Режим съёмки',
-  menuSettings: 'Настройки',
   confirmRestart: 'Начать историю заново? Прогресс этой истории сотрётся.',
   nothingToUndo: 'Дальше назад некуда',
   noPrevChoice: 'Раньше выборов не было',
 
   start: 'Start',
 
-  recStart: 'Начать съёмку',
-  recStop: 'Остановить съёмку',
-  recBanner: 'Идёт съёмка',
-  recBannerHint: 'Откройте историю: служебные кнопки в чате скрыты',
-  recGo: 'Съёмка!',
-  recordOff: 'Съёмка остановлена',
 
   chatSettings: 'Настройки чата',
   heroes: 'Герои и фото',
@@ -115,22 +107,17 @@ export default {
   chatAbout: 'Описание',
   membersTitle: 'Участники',
   you: 'вы',
-  toBeContinuedWord: 'Продолжение следует',
   tapToOpen: 'Нажмите, чтобы открыть',
   zoomHint: 'Приблизить – двумя пальцами или двойным нажатием',
   copied: 'Скопировано',
 
   episodeEnd: 'Конец {n}-й серии',
   nextEpisode: '▶ Следующая серия',
-  toBeContinued: 'Продолжение следует…',
-  tbcButton: 'Продолжение следует…',
 
   about: 'О себе',
   noAbout: 'Пока ничего не написано',
 
   endTitle: 'Конец',
-  endRestart: 'Начать заново',
-  endLibrary: 'К историям',
 
   settingsTitle: 'Настройки',
   setAppName: 'Название приложения',
@@ -144,15 +131,12 @@ export default {
   setEmoji: 'Смайлики в сообщениях',
   send: 'Отправить',
   typeFirst: 'Сначала напишите сообщение',
-  backToChoices: 'Назад к вариантам',
   setPhotos: 'Фото в чате',
   setVideos: 'Видео в чате',
   video: 'Видео',
   voiceMsg: 'Голосовое сообщение',
   incomingCall: 'входящий вызов',
   close: 'Закрыть',
-  save: 'Сохранить',
 
   storyError: 'В истории есть ошибки',
-  loadFailed: 'Не удалось открыть историю',
 };

@@ -205,8 +205,6 @@ img { -webkit-user-drag: none; user-select: none; }
   font-size: 20px; font-weight: 700; letter-spacing: 1px; box-shadow: 0 4px 16px rgba(0, 0, 0, .3); animation: pop .35s ease-out both; }
 .start-btn:active { transform: scale(.98); filter: brightness(1.1); }
 
-/* ===== Режим съёмки ===== */
-.chat.rec .hide-rec { display: none !important; }
 .chat-shade { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 
 /* ===== Настройки отображения ===== */
@@ -215,16 +213,6 @@ body.no-time .bubble.photo.no-caption .meta:not(:has(svg)) { display: none; }
 body.no-time .sticker .meta:not(:has(svg)) { display: none; }
 body.no-avatars .row .ava { display: none; }
 
-/* ===== Всплывающие надписи ===== */
-.toasts { position: absolute; z-index: 6; left: 0; right: 0; top: calc(64px + var(--safe-top)); display: flex; flex-direction: column;
-  align-items: center; gap: 6px; pointer-events: none; }
-.toast { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 20px; max-width: 90%;
-  background: rgba(10, 14, 20, .82); color: #fff; font-size: 14px; animation: toast-in .3s ease-out both;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .35); backdrop-filter: blur(6px); }
-.toast.out { animation: toast-out .35s ease-in both; }
-.toast .arrow { font-weight: 700; }
-.toast .arrow.up { color: #81c784; }
-.toast .arrow.down { color: #e57373; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(-8px); } }
 
@@ -334,22 +322,6 @@ body.no-avatars .row .ava { display: none; }
 .hero-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile .btn-small { margin-top: 10px; }
 
-/* ===== Съёмка на главном экране ===== */
-.rec-start { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px 16px 4px; padding: 13px; border-radius: 14px;
-  background: var(--field-bg); color: var(--list-text); font-weight: 600; border: 1px solid var(--line); width: calc(100% - 32px); }
-.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: #e53935; flex: none; }
-.rec-banner { display: flex; align-items: center; gap: 12px; margin: 10px 16px 4px; padding: 12px 14px; border-radius: 14px; background: #b71c1c; color: #fff; }
-.rec-banner .rec-dot { background: #fff; animation: rec-blink 1s steps(2) infinite; }
-@keyframes rec-blink { 50% { opacity: .2; } }
-.rec-info { flex: 1; min-width: 0; }
-.rec-title { display: flex; align-items: center; gap: 8px; font-weight: 700; }
-.rec-hint { font-size: 12.5px; opacity: .85; margin-top: 2px; }
-.rec-stop { flex: none; padding: 9px 12px; border-radius: 10px; background: #fff; color: #b71c1c; font-weight: 700; font-size: 14px; }
-.countdown { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .82); display: grid; place-items: center; }
-.cd-num { font-size: 140px; font-weight: 800; color: #fff; line-height: 1; text-shadow: 0 0 40px rgba(229, 57, 53, .8); }
-.cd-num.go { font-size: 64px; color: #ff5252; }
-.cd-num.beat { animation: beat 1s ease-out both; }
-@keyframes beat { 0% { transform: scale(1.6); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { opacity: .2; transform: scale(.9); } }
 
 /* ===== Видео в сообщениях ===== */
 .video-box { position: relative; cursor: pointer; }
@@ -397,10 +369,6 @@ body.no-avatars .row .ava { display: none; }
 .endcard button.primary { background: var(--accent); color: #fff; font-weight: 700; padding: 12px 16px; font-size: 16px; }
 .end-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .end-row button { flex: 1; }
-.tbc { position: fixed; inset: 0; z-index: 55; background: #000; display: grid; place-items: center; animation: fade 1.2s both; cursor: pointer; }
-.tbc-text { color: #fff; font-size: 30px; font-weight: 700; letter-spacing: 1px; text-align: center; padding: 20px;
-  text-shadow: 0 0 30px rgba(229, 57, 53, .7); animation: tbc-in 2.4s ease-out both; }
-@keyframes tbc-in { 0% { opacity: 0; transform: scale(1.15); filter: blur(8px); } 60% { opacity: 1; filter: none; } 100% { transform: scale(1); } }
 
 /* ===== Звуки в настройках ===== */
 .sound-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
@@ -469,13 +437,6 @@ body.no-avatars .row .ava { display: none; }
 .m-name { font-weight: 600; }
 .m-about { font-size: 13px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* «Продолжение следует…» не исчезает: точки бегут, надпись «дышит» */
-.tbc-text { animation: tbc-in 2.4s ease-out both, tbc-breathe 3.2s ease-in-out 2.4s infinite; }
-@keyframes tbc-breathe { 50% { text-shadow: 0 0 46px rgba(229, 57, 53, 1); transform: scale(1.03); } }
-.tbc-dots i { font-style: normal; animation: tbc-dot 1.5s infinite both; }
-.tbc-dots i:nth-child(2) { animation-delay: .25s; }
-.tbc-dots i:nth-child(3) { animation-delay: .5s; }
-@keyframes tbc-dot { 0%, 20% { opacity: 0; } 40%, 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ===== Скрытое: спойлер «рассыпается», скрытое фото размыто ===== */
 .spoiler.opening { animation: spoiler-open .6s ease-out both; }
@@ -492,6 +453,12 @@ body.no-avatars .row .ava { display: none; }
 .photo-spoiler .ps-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 7px 14px; border-radius: 16px;
   background: rgba(0, 0, 0, .55); color: #fff; font-size: 13.5px; white-space: nowrap; pointer-events: none; transition: opacity .4s; }
 .photo-spoiler.open img { filter: none; transform: none; }
+/* Скрытое не открыто, а читатель жмёт дальше – подсвечиваем, что сначала нужно открыть его (chat.js nudgeHidden) */
+.spoiler.must-open:not(.open):not(.opening) { animation: spoiler-noise .6s steps(3) infinite, must-open .9s ease-out 1; }
+.photo-spoiler.must-open:not(.open) { animation: must-open .9s ease-out 1; }
+.photo-spoiler.must-open:not(.open) .ps-label { animation: must-open-label .9s ease-out 1; }
+@keyframes must-open { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .9); } 30% { box-shadow: 0 0 0 5px rgba(255, 255, 255, .75); } 100% { box-shadow: 0 0 0 9px rgba(255, 255, 255, 0); } }
+@keyframes must-open-label { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 30% { transform: translate(-50%, -50%) scale(1.18); } }
 .photo-spoiler.open .ps-noise, .photo-spoiler.open .ps-label { opacity: 0; }
 
 /* ===== «Помехи» (PowerGlitch + шум + развёртка) ===== */
