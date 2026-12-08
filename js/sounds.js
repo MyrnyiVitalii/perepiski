@@ -244,7 +244,7 @@ const SOUND_SETS = {
       'бубенцы': 'sleigh-bells', 'шкатулка': 'music-box', 'рычание': 'dog-growl', 'собака': 'dog-growl',
       'стук': 'knock-glass', 'стук-окно': 'knock-glass', 'дверь': 'frozen-door', 'смех': 'kids-laugh', 'дети': 'kids-laugh',
       'сердце': 'heart', 'удар': 'hit', 'гул': 'cold-drone', 'помехи': 'static', 'финал': 'final',
-      'бумага': 'burning-paper', 'огонь': 'burning-paper', 'салют': 'fireworks', 'звонок': 'doorbell' } },
+      'бумага': 'burning-paper', 'огонь': 'burning-paper', 'салют': 'fireworks', 'звонок': 'doorbell', 'шёпот': 'whisper', 'шепот': 'whisper' } },
 };
 let soundSet = null;
 export function useSoundSet(id) {
