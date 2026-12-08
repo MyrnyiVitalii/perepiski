@@ -15,6 +15,7 @@ const HEADER_KEYS = {
   'сериал': 'series',
   'серия': 'episode',
   'снег': 'snow', // «Снег: да» – за сообщениями падает снег (новогодние серии, 08.12.2026)
+  'звуки': 'soundSet', // «Звуки: плата» – свой набор звуков сериала (sounds.js → SOUND_SETS)
 };
 
 export function parseStory(text) {

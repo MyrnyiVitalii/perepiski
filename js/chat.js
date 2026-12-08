@@ -5,7 +5,7 @@ import { Engine, snippet } from './engine.js';
 import { db } from './storage.js';
 import { settings, saveSettings, paintChatBg, themeSection, backgroundSection, togglesSection, soundSection, emo, hiddenBySettings } from './settings.js';
 import { pickImage, cropAvatar, saveAsset, assetUrl, removeAsset, LIMITS } from './images.js';
-import { play, vibrate, vibrateForEffect, unlockAudio, hapticNow, voiceBuffer, playVoice } from './sounds.js';
+import { play, vibrate, vibrateForEffect, unlockAudio, hapticNow, voiceBuffer, playVoice, useSoundSet } from './sounds.js';
 import { signalGlitch, tvNoise } from './fx.js';
 import { showIntro, showTransition } from './intro.js';
 
@@ -99,6 +99,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
   paintChatBg(bgLayer);
   // «Снег: да» в шапке истории – за сообщениями падает снег (новогодние серии, Виталик 08.12.2026)
   if (/^(да|yes|1)$/i.test(String(story.snow || '').trim())) chat.insertBefore(snowLayer(() => engine.state.time), top);
+  useSoundSet(story.soundSet); // «Звуки: плата» – свой набор звуков сериала; без строки – общие звуки
 
   let sceneFront = sceneA, sceneCur = null;
   function applySceneBg(instant) {

@@ -233,23 +233,51 @@ const FILE_SOUNDS = {
 // Оригиналы в sounds\ не трогаем – их берёт монтаж (проверка 04.12.2026).
 const PHONE_VERSIONS = new Set(['heart', 'heart-fast', 'heart-slow', 'knock', 'knock-slow', 'knock-two', 'knock-two-slow',
   'knock-window', 'steps', 'steps-quiet', 'steps-slow', 'drone', 'bus', 'vibration', 'whisper']);
-function soundUrl(name) {
+// ---- Свой набор звуков у сериала (заголовок истории «Звуки: плата», решено 08.12.2026) ----
+// Звуки из набора заменяют общие с тем же именем только в этой истории; чего в наборе нет – берётся общий.
+// Варианты «сердце-быстро», «стук-два» в наборе берут его основной звук («сердце», «стук»).
+// Звуки интерфейса (уведомление, отправка, вибрация, клавиатура, реакция, камера) – всегда общие.
+const SOUND_SETS = {
+  'плата': { dir: 'sounds-plata/', // «Плата в новогоднюю ночь», выбор Виталика 08.12.2026
+    phone: new Set(['snow-steps', 'knock-glass', 'frozen-door', 'heart', 'hit', 'cold-drone']), // есть громкие версии в phone/
+    map: { 'лёд': 'ice', 'иней': 'ice', 'шаги': 'snow-steps', 'метель': 'blizzard', 'ветер': 'blizzard', 'часы': 'clock',
+      'бубенцы': 'sleigh-bells', 'шкатулка': 'music-box', 'рычание': 'dog-growl', 'собака': 'dog-growl',
+      'стук': 'knock-glass', 'стук-окно': 'knock-glass', 'дверь': 'frozen-door', 'смех': 'kids-laugh', 'дети': 'kids-laugh',
+      'сердце': 'heart', 'удар': 'hit', 'гул': 'cold-drone', 'помехи': 'static', 'финал': 'final',
+      'бумага': 'burning-paper', 'огонь': 'burning-paper', 'салют': 'fireworks', 'звонок': 'doorbell' } },
+};
+let soundSet = null;
+export function useSoundSet(id) {
+  soundSet = SOUND_SETS[String(id || '').trim().toLowerCase()] || null;
+  if (soundSet && ac) Object.keys(soundSet.map).forEach((n) => fileBuffer(n)); // заранее, чтобы первый звук не опаздывал
+}
+export const SOUND_SET_NAMES = Object.keys(SOUND_SETS);
+// [основной адрес, запасной адрес] звука или null
+function soundUrls(name) {
+  if (soundSet) {
+    const file = soundSet.map[name] || soundSet.map[name.split('-')[0]];
+    if (file) {
+      const main = soundSet.dir + file + '.mp3';
+      return [soundSet.phone.has(file) ? soundSet.dir + 'phone/' + file + '.mp3' : main, main];
+    }
+  }
   const url = FILE_SOUNDS[name];
   if (!url) return null;
   const base = url.replace(/^sounds\//, '').replace(/\.mp3$/, '');
-  return PHONE_VERSIONS.has(base) ? 'sounds-phone/' + base + '.mp3' : url;
+  return [PHONE_VERSIONS.has(base) ? 'sounds-phone/' + base + '.mp3' : url, url];
 }
-const fileBuffers = new Map();
+const fileBuffers = new Map(); // по адресу файла: у разных наборов одно имя – разные файлы
 async function fileBuffer(name) {
-  const url = soundUrl(name);
-  if (!url) return null;
-  if (fileBuffers.has(name)) return fileBuffers.get(name);
+  const urls = soundUrls(name);
+  if (!urls) return null;
+  const [url, fallback] = urls;
+  if (fileBuffers.has(url)) return fileBuffers.get(url);
   const load = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
     .then((b) => new Promise((res, rej) => ac.decodeAudioData(b, res, rej)));
   // не загрузился телефонный вариант – берём оригинал; не загрузился и он – не запоминаем провал, попробуем в следующий раз
-  const p = load(url).catch(() => (url !== FILE_SOUNDS[name] ? load(FILE_SOUNDS[name]) : Promise.reject()))
-    .catch(() => { fileBuffers.delete(name); return null; });
-  fileBuffers.set(name, p);
+  const p = load(url).catch(() => (url !== fallback ? load(fallback) : Promise.reject()))
+    .catch(() => { fileBuffers.delete(url); return null; });
+  fileBuffers.set(url, p);
   return p;
 }
 
@@ -273,6 +301,11 @@ const VIBRO = {
   'колокол': [600, 300, 600],
   'шёпот': [80, 120, 80, 120, 80],
   'выключатель': [120],
+  'лёд': [70, 60, 90, 60, 140],
+  'рычание': [300, 100, 400],
+  'дверь': [200, 80, 250, 80, 200],
+  'часы': [160, 600, 160],
+  'звонок': [250, 120, 250],
 };
 const FX_VIBRO = { 'тряска': [250, 60, 250, 60, 300], 'помехи': [30, 40, 60, 30, 90], 'сбой': [40, 30, 80, 30, 120], 'вспышка': [350] };
 
@@ -426,6 +459,7 @@ export async function soundTest() {
 export function preloadSounds() {
   if (!ctx()) return;
   Object.keys(FILE_SOUNDS).forEach((n) => fileBuffer(n));
+  if (soundSet) Object.keys(soundSet.map).forEach((n) => fileBuffer(n));
 }
 
 // ---- Свои звуки ----
