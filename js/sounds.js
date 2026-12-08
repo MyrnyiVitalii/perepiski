@@ -25,11 +25,48 @@ function ctx() {
 // iPhone: без этого звуки сайта молчат, когда сбоку включён беззвучный режим (iOS 17+)
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* старый iOS */ }
 
+// iPhone с беззвучным режимом (переключатель сбоку) глушит звуки сайта. navigator.audioSession помогает не везде
+// (на экране «Домой» и на старых iOS – нет). Надёжный способ: в момент нажатия запустить по кругу тихий <audio> –
+// iPhone переводит сайт в режим «проигрыватель», и звуки приложения слышно и в беззвучном режиме (08.12.2026, «звука нет»).
+let silentEl = null;
+function silentUrl() {
+  const n = 4000, b = new ArrayBuffer(44 + n), v = new DataView(b);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+  v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128); // 8 бит: 128 = тишина
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+const isIOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+function startSilent() {
+  if (!isIOS || document.hidden) return;
+  try {
+    if (!silentEl) {
+      silentEl = document.createElement('audio');
+      silentEl.setAttribute('x-webkit-airplay', 'deny');
+      silentEl.preload = 'auto';
+      silentEl.loop = true;
+      silentEl.src = silentUrl();
+    }
+    if (silentEl.paused) silentEl.play().catch(() => {});
+  } catch (e) { /* ничего */ }
+}
+
 // Разбудить звук после первого нажатия (так требует браузер)
 let preloaded = false;
 export function unlockAudio() {
+  startSilent();
   const a = ctx();
   if (!a) return;
+  // iPhone после звонка или сворачивания иногда оставляет звук «прерванным» навсегда – тогда создаём звук заново
+  if (a.state === 'interrupted' || a.state === 'closed') {
+    try { a.close(); } catch (e) { /* уже закрыт */ }
+    ac = null; master = null; noiseBuf = null;
+    fileBuffers.clear(); voiceBuffers.clear(); customBuffers.clear();
+    preloaded = false;
+    return unlockAudio();
+  }
   // iPhone будит звук только если в момент нажатия что-то проиграть – проигрываем пустой кусочек
   if (a.state !== 'running') {
     try { const b = a.createBuffer(1, 1, 22050); const s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } catch (e) { /* ничего */ }
@@ -39,10 +76,13 @@ export function unlockAudio() {
 // Будим звук на любом нажатии по экрану (на iPhone pointerdown не всегда считается нажатием – ловим и touchend, и click)
 if (typeof document !== 'undefined') {
   for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) {
-    document.addEventListener(ev, () => { if (!ac || ac.state !== 'running') unlockAudio(); }, { capture: true, passive: true });
+    document.addEventListener(ev, () => { if (!ac || ac.state !== 'running' || (isIOS && (!silentEl || silentEl.paused))) unlockAudio(); }, { capture: true, passive: true });
   }
-  // вернулись в приложение – звук снова включаем
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state !== 'running') ac.resume().catch(() => {}); });
+  // вернулись в приложение – звук снова включаем; свернули – тихий проигрыватель ставим на паузу (не висит на экране блокировки)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (silentEl) silentEl.pause(); return; }
+    if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+  });
 }
 
 function noise() {

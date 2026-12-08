@@ -10,6 +10,7 @@ let ver = null;            // { date } – время выкладки сайт�
 let installing = false;    // сейчас скачивается новая версия приложения
 let finished = false;
 let hideTimer = 0, stuckTimer = 0;
+let updateReady = false;   // в памяти уже лежит новая версия кода – ждём нажатия «Обновить»
 
 const onLibrary = () => !location.hash || location.hash === '#';
 
@@ -40,7 +41,29 @@ function finish(msg, state) {
   hideTimer = setTimeout(() => bar && bar.classList.add('gone'), 6000);
 }
 
+// Новая версия уже скачана в память (08.12.2026): приложение открылось мгновенно из памяти, а новую версию
+// включаем по нажатию (или она сама включится при следующем запуске)
+function onUpdateReady() {
+  if (updateReady) return;
+  // Открыт список историй – перезапускаемся сами: это доли секунды, и Виталик сразу видит свежую версию.
+  // Не чаще раза в 30 секунд (защита от перезапуска по кругу). В чате сами не перезапускаемся – там читают и снимают видео.
+  try {
+    const last = +sessionStorage.getItem('autoReloadAt') || 0;
+    if (onLibrary() && !document.querySelector('.sheet, .viewer, .modal') && Date.now() - last > 30000) {
+      sessionStorage.setItem('autoReloadAt', String(Date.now()));
+      location.reload();
+      return;
+    }
+  } catch (e) { /* нет sessionStorage – покажем кнопку */ }
+  updateReady = true;
+  finished = true;
+  clearTimeout(stuckTimer);
+  clearTimeout(hideTimer);
+  render('⟳ ' + t('loadUpdate'), 1, 'ok');
+}
+
 function onProgress(d) {
+  if (updateReady) return;
   if (finished && d.stage !== 'shell') return;
   // загрузка идёт – «зависла» считаем только 45 секунд тишины подряд
   clearTimeout(stuckTimer);
@@ -67,7 +90,10 @@ export function startUpdateBar() {
   document.body.append(bar);
   sync();
   window.addEventListener('hashchange', sync);
-  bar.addEventListener('click', () => { if (finished) bar.classList.add('gone'); });
+  bar.addEventListener('click', () => {
+    if (updateReady) { render(t('loadUpdating'), null); location.reload(); return; }
+    if (finished) bar.classList.add('gone');
+  });
 
   // Версия = время, когда сайт выложили (GitHub Pages ставит его всем файлам в заголовок Last-Modified).
   // Запрос HEAD помощник не перехватывает – он идёт прямо в сеть; без интернета версии не будет.
@@ -82,7 +108,12 @@ export function startUpdateBar() {
 
   const swc = navigator.serviceWorker;
   if (!swc || typeof swc.register !== 'function') { finish(verLabel() || t('loadDone'), 'ok'); return; }
-  swc.addEventListener('message', (e) => { if (e.data && e.data.type === 'progress') onProgress(e.data); });
+  swc.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'progress') onProgress(e.data);
+    if (e.data && e.data.type === 'update-ready') onUpdateReady();
+  });
+  // помощник мог найти новую версию ещё до того, как появилась полоска
+  swc.ready.then((reg) => reg.active && reg.active.postMessage({ type: 'ask-update' })).catch(() => {});
   if (navigator.onLine === false) { finish(t('loadOffline'), 'warn'); return; }
   // если помощник долго молчит (старая версия без полоски или сеть совсем плохая) – не висим вечно
   stuckTimer = setTimeout(() => { if (!finished && !installing) finish(t('loadStuck'), 'warn'); }, 45000);

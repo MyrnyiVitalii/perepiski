@@ -120,6 +120,14 @@ function startOffline() {
     .catch(() => {});
   swc.register('sw.js').then(askSync).catch((e) => console.warn('Без интернета не заработает:', e));
   window.addEventListener('online', askSync);
+  // iPhone держит приложение в памяти и при возврате не перезапускает его – тогда тихо проверяем новую версию
+  // (не чаще раза в минуту); найдётся – внизу списка историй появится «Есть новая версия – нажмите, чтобы обновить»
+  let lastCheck = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || Date.now() - lastCheck < 60000 || navigator.onLine === false) return;
+    lastCheck = Date.now();
+    swc.ready.then((reg) => reg.active && reg.active.postMessage({ type: 'check' })).catch(() => {});
+  });
 }
 
 async function start() {

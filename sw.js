@@ -1,25 +1,15 @@
 // Работа без интернета (service worker).
 // При первом запуске с интернетом сохраняет в память телефона всё приложение и все истории с картинками.
-// Дальше:
-//   код и тексты (html, js, css, json, txt) – сначала из сети (свежая версия), без сети – из памяти;
-//   картинки, звуки, видео – тоже сначала из сети (чтобы новые картинки было видно сразу), без сети – из памяти.
+// Дальше (08.12.2026, Виталик: «очень долго скачивается новая версия каждый раз»):
+//   код приложения и тексты историй (html, js, css, json, txt) – сразу из памяти, сеть проверяет свежесть в фоне;
+//     если файл изменился – новая версия ложится в память, а приложение само перезапускается (если открыт список
+//     историй) или показывает «Есть новая версия – нажмите, чтобы обновить» (если открыт чат);
+//   картинки, звуки, шрифты – сразу из памяти, сеть обновляет в фоне.
+// Новая версия самого помощника (sw.js) качает только изменённые тексты кода; звуки, шрифты и иконки,
+// которые уже есть в памяти, заново не качает. Всё качается по 6 файлов сразу, а не по одному.
 // Приложение при каждом запуске просит «sync»: докачать картинки новых историй, которых ещё нет в памяти.
 
 const CACHE = 'perepiski-v2'; // v2 (23.11.2026): старая память со старыми картинками стирается при обновлении
-const NET_TIMEOUT = 3000; // картинки: если сеть тянет дольше 3 секунд – показываем из памяти, а сеть обновит память в фоне
-// Тексты историй и код (story.txt, js, css, json, html) при интернете ждём дольше: иначе на медленной сети
-// телефон показывал старую версию серии (без новых переходов) и старый прогресс (24.11.2026)
-// 08.12.2026: 15 секунд на каждый файл при «еле живом» интернете давали минуты белого экрана на iPhone –
-// теперь ждём 6 секунд, а если сеть не успела – следующие 30 секунд тексты сразу из памяти (сеть обновит их в фоне).
-const TEXT_TIMEOUT = 6000;
-let textSlowUntil = 0;
-// Если сеть только что не ответила (нет интернета или он еле живой) – следующие 30 секунд сразу берём из памяти,
-// чтобы приложение открывалось мгновенно, а не ждало сеть на каждом файле. Сеть при этом всё равно пробуем в фоне.
-let netBadUntil = 0;
-// Сеть ответила ошибкой (нет связи вообще) – тогда и тексты 30 секунд сразу берём из памяти. Медленная сеть сюда не считается.
-let netErrorUntil = 0;
-const netLooksBad = () => (self.navigator && self.navigator.onLine === false) || Date.now() < netBadUntil;
-
 const SHELL = [
   './', 'index.html', 'manifest.json', 'css/app.css',
   'js/app.js', 'js/chat.js', 'js/engine.js', 'js/fx.js', 'js/i18n.js', 'js/images.js', 'js/intro.js', 'js/library.js', 'js/notes.js',
@@ -36,20 +26,69 @@ const SHELL = [
 ];
 
 const isText = (url) => url.pathname.endsWith('/') || /\.(html|js|mjs|css|json|txt)$/i.test(url.pathname);
+const PARALLEL = 6;
+
+// Выполнить fn для каждого элемента, не больше n одновременно
+async function pool(items, n, fn) {
+  const list = [...items];
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => {
+    while (i < list.length) { const x = list[i++]; try { await fn(x); } catch (err) { /* дальше */ } }
+  }));
+}
+
+// Новая версия кода найдена – сказать открытому приложению (оно покажет «Есть новая версия»)
+// Говорим не сразу, а когда закончились все идущие проверки файлов (но не дольше 8 секунд): иначе приложение
+// перезапустится, пока половина новых файлов ещё качается, и получит смесь старого и нового.
+let updateReady = false, updateTimer = 0, inflight = 0, updateSince = 0;
+function notifyUpdate() {
+  if (!updateSince) updateSince = Date.now();
+  clearTimeout(updateTimer);
+  updateTimer = setTimeout(async () => {
+    if (inflight > 0 && Date.now() - updateSince < 8000) { notifyUpdate(); return; }
+    updateReady = true;
+    updateSince = 0;
+    try {
+      for (const c of await self.clients.matchAll({ includeUncontrolled: true, type: 'window' })) c.postMessage({ type: 'update-ready' });
+    } catch (err) { /* нет окон */ }
+  }, 400);
+}
+
+// Отличается ли свежий файл из сети от того, что в памяти (сравниваем сам текст: заголовки у GitHub Pages бывают разные у одного файла)
+async function differs(oldRes, newRes) {
+  try { return (await oldRes.clone().text()) !== (await newRes.clone().text()); } catch (err) { return false; }
+}
+// «sync» тоже замечает изменённые тексты историй (приложение могло ещё не запросить их само)
+async function putText(cache, href, res) {
+  const old = await cache.match(href, { ignoreVary: true });
+  const changed = old && await differs(old, res);
+  await cache.put(href, res.clone());
+  if (changed) notifyUpdate();
+}
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    // по одному файлу, чтобы полоска загрузки в приложении показывала «N из M»
-    let done = 0;
+    // Только то, что нужно: тексты кода – проверить свежесть, звуки/шрифты/иконки – только если их ещё нет в памяти.
+    // По 6 файлов сразу; полоска загрузки в приложении показывает «N из M».
+    let done = 0, failed = null;
     report('shell', 0, SHELL.length);
-    for (const u of SHELL) {
-      const r = await fetch(new Request(u, { cache: 'reload' }));
-      if (!r.ok) throw new Error('Не скачался ' + u);
-      await cache.put(u, r);
-      report('shell', ++done, SHELL.length);
-    }
-    try { await syncStories([]); } catch (err) { report('done', 0, 0, true); }
+    await pool(SHELL, PARALLEL, async (u) => {
+      try {
+        const url = new URL(u, self.registration.scope);
+        const old = await cache.match(url.href, { ignoreVary: true });
+        if (old && !isText(url)) return;
+        const r = await fetch(url.href, { cache: 'no-cache' });
+        if (!r.ok) { if (!old) failed = u; return; }
+        const changed = old && await differs(old, r);
+        await cache.put(url.href, r);
+        if (changed) notifyUpdate();
+      } catch (err) {
+        if (!(await cache.match(new URL(u, self.registration.scope).href, { ignoreVary: true }))) failed = u;
+      } finally { report('shell', ++done, SHELL.length); }
+    });
+    if (failed) throw new Error('Не скачался ' + failed);
+    // истории и картинки докачает «sync», о котором приложение просит при каждом запуске – установку им не задерживаем
     self.skipWaiting();
   })());
 });
@@ -62,7 +101,12 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('message', (e) => {
-  if (e.data && e.data.type === 'sync') e.waitUntil(syncStories(e.data.skip || []).catch(() => {}));
+  const type = e.data && e.data.type;
+  if (type === 'sync') e.waitUntil(syncStories(e.data.skip || []).catch(() => {}));
+  // приложение вернулось на экран (телефон держал его в памяти) – тихо проверить, нет ли новой версии кода
+  if (type === 'check') e.waitUntil(checkCode().catch(() => {}));
+  // приложение только открылось и спрашивает, не нашлась ли уже новая версия
+  if (type === 'ask-update' && updateReady && e.source) e.source.postMessage({ type: 'update-ready' });
 });
 
 self.addEventListener('fetch', (e) => {
@@ -78,8 +122,9 @@ self.addEventListener('fetch', (e) => {
   // Картинки, звуки, шрифты – сразу из памяти, а сеть тихо обновляет память в фоне (Виталик 08.12.2026: «фото долго грузятся»:
   // раньше каждое фото сначала ждало сеть до 3 секунд). Тексты и страницы – как раньше, сначала из сети.
   if (req.mode !== 'navigate' && !isText(url)) { e.respondWith(cacheFirst(e, req)); return; }
-  // тексты – сначала из сети (если она есть и отвечает быстро), без сети – из памяти
-  e.respondWith(networkFirst(e, req));
+  // код приложения, страницы и тексты историй – сразу из памяти, свежесть проверяем в фоне
+  if (req.mode === 'navigate') updateReady = false; // страница открывается заново – она возьмёт из памяти уже новое
+  e.respondWith(staleRevalidate(e, req));
 });
 
 // Страница приложения – корень сайта или index.html. Другие страницы (например zvuk.html) хранятся под своим адресом,
@@ -101,43 +146,45 @@ async function fromCache(req) {
   return Response.error();
 }
 
-// Сначала сеть (с проверкой свежести, чтобы не ждать 10 минут кэша GitHub), без сети – память
-function networkFirst(e, req) {
-  const cacheKey = isAppPage(req) ? new URL('index.html', self.registration.scope).href : req.url;
+// Код и тексты: сразу из памяти, а сеть в фоне проверяет свежесть. Изменился – кладём в память и говорим «есть новая версия»
+// (приложение перезапустится само или после нажатия «Обновить»). В памяти нет – из сети.
+// Внимание: ответ из памяти можно прочитать только один раз – для сравнения берём его копию ДО того, как отдать странице.
+async function staleRevalidate(e, req) {
+  const key = isAppPage(req) ? new URL('index.html', self.registration.scope).href : req.url;
+  const cache = await caches.open(CACHE);
+  const hit = await cache.match(key, { ignoreSearch: true, ignoreVary: true });
+  const old = hit ? hit.clone() : null;
+  inflight++;
   const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(async (res) => {
-    netBadUntil = 0;
-    netErrorUntil = 0;
-    textSlowUntil = 0;
-    if (res.ok) {
-      const cache = await caches.open(CACHE);
-      await cache.put(cacheKey, res.clone());
+    if (res.ok && res.status === 200) {
+      const changed = old && await differs(old, res);
+      await cache.put(key, res.clone());
+      if (changed) notifyUpdate();
     }
     return res;
-  }, (err) => { netBadUntil = Date.now() + 30000; netErrorUntil = Date.now() + 30000; throw err; });
-  e.waitUntil(net.then(() => {}, () => {}));
-  const url = new URL(req.url);
-  const text = req.mode === 'navigate' || isText(url);
-  // для текстов «сеть медленная» не повод брать старое из памяти – только «нет интернета» или ошибка сети
-  const bad = text ? ((self.navigator && self.navigator.onLine === false) || Date.now() < netErrorUntil || Date.now() < textSlowUntil) : netLooksBad();
-  return new Promise((resolve) => {
-    let done = false;
-    const fallback = async () => {
-      if (done) return;
-      const cache = await caches.open(CACHE);
-      const hit = await cache.match(cacheKey, { ignoreSearch: true, ignoreVary: true });
-      if (hit && !done) { done = true; resolve(hit); }
-      return !!hit;
-    };
-    const timer = setTimeout(() => { netBadUntil = Date.now() + 30000; if (text && !bad) textSlowUntil = Date.now() + 30000; fallback(); }, bad ? 0 : (text ? TEXT_TIMEOUT : NET_TIMEOUT));
-    net.then((res) => {
-      if (done) return;
-      if (res.ok) { done = true; clearTimeout(timer); resolve(res); return; }
-      fallback().then((ok) => { if (!ok && !done) { done = true; resolve(res); } });
-    }, () => {
-      clearTimeout(timer);
-      fallback().then((ok) => { if (!ok && !done) { done = true; resolve(Response.error()); } });
-    });
+  }).finally(() => { inflight--; });
+  if (hit) {
+    e.waitUntil(net.then(() => {}, () => {}));
+    return hit;
+  }
+  return net.catch(() => fromCache(req));
+}
+
+// Проверить все файлы кода (по 6 сразу): изменился хоть один – «есть новая версия»
+async function checkCode() {
+  const cache = await caches.open(CACHE);
+  const base = self.registration.scope;
+  const texts = SHELL.filter((u) => isText(new URL(u, base)));
+  await pool(texts, PARALLEL, async (u) => {
+    const href = new URL(u, base).href;
+    const old = await cache.match(href, { ignoreVary: true });
+    const r = await fetch(href, { cache: 'no-cache' });
+    if (!r.ok || r.status !== 200) return;
+    const changed = old && await differs(old, r);
+    await cache.put(href, r);
+    if (changed) notifyUpdate();
   });
+  try { await self.registration.update(); } catch (err) { /* нет сети */ }
 }
 
 // Сначала память, в фоне обновляем из сети; если в памяти нет – из сети и сохраняем
@@ -172,42 +219,44 @@ async function syncStories(skip) {
   try {
     const res = await fetch(new URL('stories/index.json', base).href, { cache: 'no-cache' });
     if (res.ok) {
-      await cache.put(new URL('stories/index.json', base).href, res.clone());
+      await putText(cache, new URL('stories/index.json', base).href, res);
       for (const s of await res.json()) if (!skipSet.has(s.id)) folders.push('stories/' + s.folder);
     }
   } catch (err) { report('done', 0, 0, true); return; }
   if (skipSet.has('demo')) folders.shift();
 
   // всего: тексты историй (по 2 файла на папку) + картинки + файлы приложения, которых ещё нет в памяти
+  // по 6 файлов сразу (раньше – по одному, 08.12.2026)
   let done = 0, total = folders.length * 2;
   report('sync', 0, total);
   const files = new Set();
-  for (const f of folders) {
-    const dir = new URL(f + '/', base);
-    for (const name of ['story.txt', 'assets.json']) {
-      try {
-        const u = new URL(name, dir).href;
-        const r = await fetch(u, { cache: 'no-cache' });
-        if (r.ok) {
-          await cache.put(u, r.clone());
-          if (name === 'assets.json') for (const v of Object.values(await r.json())) files.add(new URL(v, dir).href);
-        }
-      } catch (err) { /* дальше */ }
-      report('sync', ++done, total);
-    }
-  }
+  const texts = [];
+  for (const f of folders) for (const name of ['story.txt', 'assets.json']) texts.push([new URL(f + '/', base), name]);
+  await pool(texts, PARALLEL, async ([dir, name]) => {
+    try {
+      const u = new URL(name, dir).href;
+      const r = await fetch(u, { cache: 'no-cache' });
+      if (r.ok) {
+        await putText(cache, u, r);
+        if (name === 'assets.json') for (const v of Object.values(await r.json())) files.add(new URL(v, dir).href);
+      }
+    } finally { report('sync', ++done, total); }
+  });
   for (const u of SHELL) files.add(new URL(u, base).href);
   total += files.size;
   let failed = 0;
-  for (const u of files) {
-    if (!(await cache.match(u, { ignoreVary: true }))) {
-      try {
-        const r = await fetch(u);
-        if (r.ok && r.status === 200) await cache.put(u, r); else failed++;
-      } catch (err) { failed++; /* без сети – в другой раз */ }
+  await pool(files, PARALLEL, async (u) => {
+    try {
+      if (!(await cache.match(u, { ignoreVary: true }))) {
+        try {
+          const r = await fetch(u);
+          if (r.ok && r.status === 200) await cache.put(u, r); else failed++;
+        } catch (err) { failed++; /* без сети – в другой раз */ }
+      }
+    } finally {
+      done++;
+      if (done % 4 === 0 || done === total) report('sync', done, total);
     }
-    done++;
-    if (done % 4 === 0 || done === total) report('sync', done, total);
-  }
+  });
   report('done', done, total, failed > 0 && failed === files.size);
 }
