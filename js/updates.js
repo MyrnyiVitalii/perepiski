@@ -49,7 +49,7 @@ function onUpdateReady() {
   // Не чаще раза в 30 секунд (защита от перезапуска по кругу). В чате сами не перезапускаемся – там читают и снимают видео.
   try {
     const last = +sessionStorage.getItem('autoReloadAt') || 0;
-    if (onLibrary() && !document.querySelector('.sheet, .viewer, .modal') && Date.now() - last > 30000) {
+    if (onLibrary() && !document.querySelector('.sheet-back, .sheet, .viewer, .dlg-back, .menu-back, .img-dialog') && Date.now() - last > 30000) {
       sessionStorage.setItem('autoReloadAt', String(Date.now()));
       location.reload();
       return;

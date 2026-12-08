@@ -1310,7 +1310,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
       custom.set(name, await saveAsset(avKey(name), blob));
       refreshHeader();
       renderAll();
-      flashMsg(t('photoSaved'));
+      flashMsg(t('photoUpdated'));
       return true;
     } catch (e) { flashMsg(e.message, 4000); return false; }
   }

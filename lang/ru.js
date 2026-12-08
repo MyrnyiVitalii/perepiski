@@ -61,7 +61,7 @@ export default {
   chatPhoto: 'Фото чата',
   changePhoto: 'Сменить фото',
   photoReset: 'Вернуть',
-  photoSaved: 'Фото обновлено',
+  photoUpdated: 'Фото обновлено',
   setTheme: 'Тема',
   setBackground: 'Фон чата',
   bgOwn: 'Сейчас: своя картинка',
