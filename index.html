@@ -12,7 +12,28 @@
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <div id="app"></div>
-  <script type="module" src="js/app.js"></script>
+  <div id="app"><div id="boot" style="position:fixed;inset:0;background:#0e1621;color:#8fa3b8;font:16px -apple-system,Segoe UI,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center">
+    <div style="color:#e8edf2;font-size:20px;font-weight:600">Переписки с Ирой</div>
+    <div id="boot-msg">Загрузка…</div>
+    <button id="boot-btn" type="button" onclick="location.reload()" style="display:none;background:#3d7fd8;color:#fff;border:0;border-radius:10px;padding:12px 22px;font-size:16px">Перезапустить</button>
+  </div></div>
+  <script>
+    // Экран загрузки вместо белого (08.12.2026): если приложение не запустилось – видно, что случилось, и есть кнопка.
+    (function () {
+      var shown = false;
+      function show(msg) {
+        var m = document.getElementById('boot-msg'), b = document.getElementById('boot-btn');
+        if (!m || !b) return; // приложение уже открылось
+        if (msg) m.textContent = msg;
+        b.style.display = 'inline-block';
+        shown = true;
+      }
+      setTimeout(function () { show('Долго грузится. Проверьте интернет и нажмите «Перезапустить»'); }, 20000);
+      window.addEventListener('error', function (e) { if (document.getElementById('boot')) show('Ошибка запуска: ' + (e.message || 'файл не загрузился')); });
+      window.addEventListener('unhandledrejection', function (e) { if (document.getElementById('boot')) show('Ошибка запуска: ' + ((e.reason && e.reason.message) || e.reason)); });
+      window.__bootFail = function () { show('Не загрузился код приложения. Нужен интернет для первого запуска – нажмите «Перезапустить»'); };
+    })();
+  </script>
+  <script type="module" src="js/app.js" onerror="window.__bootFail && window.__bootFail()"></script>
 </body>
 </html>

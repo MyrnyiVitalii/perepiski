@@ -6,30 +6,49 @@ const STORES = ['stories', 'progress', 'settings', 'assets'];
 
 let dbPromise = null;
 
+// На iPhone база иногда «зависает»: открытие не отвечает вовсе, или связь с базой теряется
+// («Connection to Indexed Database server lost»). Тогда приложение стояло белым экраном (08.12.2026).
+// Поэтому: открыть базу – не дольше 4 секунд, одно действие – не дольше 10; при сбое базу открываем заново в следующий раз.
+const DB_WAIT = 4000;
+const withTimeout = (p, what, ms = DB_WAIT) => new Promise((resolve, reject) => {
+  const t = setTimeout(() => reject(new Error('База не ответила: ' + what)), ms);
+  p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+});
+
+let dbFailUntil = 0; // база только что не открылась – 15 секунд не ждём её снова, чтобы экран не висел
 function openDb() {
   if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
+  if (Date.now() < dbFailUntil) return Promise.reject(new Error('База недоступна'));
+  dbPromise = withTimeout(new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       for (const s of STORES) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = () => { dbPromise = null; }; // iPhone закрыл базу – в следующий раз откроем заново
+      db.onversionchange = () => { db.close(); dbPromise = null; };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
-  });
+    req.onblocked = () => reject(new Error('База занята другой вкладкой'));
+  }), 'открытие');
+  dbPromise.catch(() => { dbPromise = null; dbFailUntil = Date.now() + 15000; });
   return dbPromise;
 }
 
 async function tx(store, mode, fn) {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const t = db.transaction(store, mode);
+  return withTimeout(new Promise((resolve, reject) => {
+    let t;
+    try { t = db.transaction(store, mode); } catch (e) { dbPromise = null; reject(e); return; }
     const s = t.objectStore(store);
     const r = fn(s);
     t.oncomplete = () => resolve(r && 'result' in r ? r.result : undefined);
     t.onerror = () => reject(t.error);
     t.onabort = () => reject(t.error);
-  });
+  }), store, 10000);
 }
 
 export const db = {
@@ -38,15 +57,16 @@ export const db = {
   del: (store, key) => tx(store, 'readwrite', (s) => s.delete(key)),
   all: async (store) => {
     const db_ = await openDb();
-    return new Promise((resolve, reject) => {
+    return withTimeout(new Promise((resolve, reject) => {
       const out = [];
-      const req = db_.transaction(store).objectStore(store).openCursor();
+      let req;
+      try { req = db_.transaction(store).objectStore(store).openCursor(); } catch (e) { dbPromise = null; reject(e); return; }
       req.onsuccess = () => {
         const c = req.result;
         if (c) { out.push({ key: c.key, value: c.value }); c.continue(); } else resolve(out);
       };
       req.onerror = () => reject(req.error);
-    });
+    }), store, 10000);
   },
 };
 

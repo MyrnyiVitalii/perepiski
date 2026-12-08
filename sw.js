@@ -9,7 +9,10 @@ const CACHE = 'perepiski-v2'; // v2 (23.11.2026): старая память со
 const NET_TIMEOUT = 3000; // картинки: если сеть тянет дольше 3 секунд – показываем из памяти, а сеть обновит память в фоне
 // Тексты историй и код (story.txt, js, css, json, html) при интернете ждём дольше: иначе на медленной сети
 // телефон показывал старую версию серии (без новых переходов) и старый прогресс (24.11.2026)
-const TEXT_TIMEOUT = 15000;
+// 08.12.2026: 15 секунд на каждый файл при «еле живом» интернете давали минуты белого экрана на iPhone –
+// теперь ждём 6 секунд, а если сеть не успела – следующие 30 секунд тексты сразу из памяти (сеть обновит их в фоне).
+const TEXT_TIMEOUT = 6000;
+let textSlowUntil = 0;
 // Если сеть только что не ответила (нет интернета или он еле живой) – следующие 30 секунд сразу берём из памяти,
 // чтобы приложение открывалось мгновенно, а не ждало сеть на каждом файле. Сеть при этом всё равно пробуем в фоне.
 let netBadUntil = 0;
@@ -28,6 +31,8 @@ const SHELL = [
   'sounds/knock.mp3', 'sounds/creak.mp3', 'sounds/steps.mp3', 'sounds/static.mp3', 'sounds/drone.mp3', 'sounds/hit.mp3', 'sounds/final.mp3', 'sounds/bell.mp3',
   'sounds/steps-quiet.mp3', 'sounds/steps-street.mp3', 'sounds/steps-slow.mp3', 'sounds/heart-fast.mp3', 'sounds/heart-slow.mp3', 'sounds/knock-window.mp3', 'sounds/knock-slow.mp3', 'sounds/creak-floor.mp3', 'sounds/creak-window.mp3', 'sounds/creak-branches.mp3', 'sounds/crash.mp3', 'sounds/horn.mp3', 'sounds/camera.mp3', 'sounds/laugh.mp3', 'sounds/whisper.mp3', 'sounds/bus.mp3', 'sounds/wind.mp3', 'sounds/switch.mp3', 'sounds/scrape.mp3', 'sounds/knock-two.mp3', 'sounds/knock-two-slow.mp3', 'sounds/dishes.mp3', 'sounds/chain.mp3', 'sounds/steps-stairs.mp3', 'sounds/key.mp3', 'sounds/match.mp3', 'sounds/pour.mp3',
   'sounds-phone/heart.mp3', 'sounds-phone/heart-fast.mp3', 'sounds-phone/heart-slow.mp3', 'sounds-phone/knock.mp3', 'sounds-phone/knock-slow.mp3', 'sounds-phone/knock-two.mp3', 'sounds-phone/knock-two-slow.mp3', 'sounds-phone/knock-window.mp3', 'sounds-phone/steps.mp3', 'sounds-phone/steps-quiet.mp3', 'sounds-phone/steps-slow.mp3', 'sounds-phone/drone.mp3', 'sounds-phone/bus.mp3', 'sounds-phone/vibration.mp3', 'sounds-phone/whisper.mp3',
+  // свой набор звуков «Платы в новогоднюю ночь» – чтобы и он работал без интернета (08.12.2026)
+  'sounds-plata/blizzard.mp3', 'sounds-plata/burning-paper.mp3', 'sounds-plata/clock.mp3', 'sounds-plata/cold-drone.mp3', 'sounds-plata/dog-growl.mp3', 'sounds-plata/doorbell.mp3', 'sounds-plata/final.mp3', 'sounds-plata/fireworks.mp3', 'sounds-plata/frozen-door.mp3', 'sounds-plata/heart.mp3', 'sounds-plata/hit.mp3', 'sounds-plata/ice.mp3', 'sounds-plata/kids-laugh.mp3', 'sounds-plata/knock-glass.mp3', 'sounds-plata/music-box.mp3', 'sounds-plata/sleigh-bells.mp3', 'sounds-plata/snow-steps.mp3', 'sounds-plata/static.mp3', 'sounds-plata/whisper.mp3', 'sounds-plata/phone/cold-drone.mp3', 'sounds-plata/phone/frozen-door.mp3', 'sounds-plata/phone/heart.mp3', 'sounds-plata/phone/hit.mp3', 'sounds-plata/phone/knock-glass.mp3', 'sounds-plata/phone/snow-steps.mp3',
 ];
 
 const isText = (url) => url.pathname.endsWith('/') || /\.(html|js|mjs|css|json|txt)$/i.test(url.pathname);
@@ -99,6 +104,7 @@ function networkFirst(e, req) {
   const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(async (res) => {
     netBadUntil = 0;
     netErrorUntil = 0;
+    textSlowUntil = 0;
     if (res.ok) {
       const cache = await caches.open(CACHE);
       await cache.put(cacheKey, res.clone());
@@ -109,7 +115,7 @@ function networkFirst(e, req) {
   const url = new URL(req.url);
   const text = req.mode === 'navigate' || isText(url);
   // для текстов «сеть медленная» не повод брать старое из памяти – только «нет интернета» или ошибка сети
-  const bad = text ? ((self.navigator && self.navigator.onLine === false) || Date.now() < netErrorUntil) : netLooksBad();
+  const bad = text ? ((self.navigator && self.navigator.onLine === false) || Date.now() < netErrorUntil || Date.now() < textSlowUntil) : netLooksBad();
   return new Promise((resolve) => {
     let done = false;
     const fallback = async () => {
@@ -119,7 +125,7 @@ function networkFirst(e, req) {
       if (hit && !done) { done = true; resolve(hit); }
       return !!hit;
     };
-    const timer = setTimeout(() => { netBadUntil = Date.now() + 30000; fallback(); }, bad ? 0 : (text ? TEXT_TIMEOUT : NET_TIMEOUT));
+    const timer = setTimeout(() => { netBadUntil = Date.now() + 30000; if (text && !bad) textSlowUntil = Date.now() + 30000; fallback(); }, bad ? 0 : (text ? TEXT_TIMEOUT : NET_TIMEOUT));
     net.then((res) => {
       if (done) return;
       if (res.ok) { done = true; clearTimeout(timer); resolve(res); return; }
