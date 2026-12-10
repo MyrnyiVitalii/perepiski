@@ -666,10 +666,11 @@ button.back-to-choices svg { width: 24px; height: 24px; }
 /* Концовка: экран темнеет, виден только последний пузырь (эффект «темнота»). filter, а не opacity: у пузырей своя анимация появления */
 .chat .feed .row, .chat .feed .sys, .chat .top, .chat .bottom, .chat .pin-bar, .chat .scene-bg, .chat .chat-shade, .chat .chat-bg { transition: filter 2.6s ease; }
 .chat.fx-dark .feed .row:not(.fx-keep), .chat.fx-dark .feed .sys:not(.fx-keep), .chat.fx-dark .top, .chat.fx-dark .bottom, .chat.fx-dark .pin-bar,
-.chat.fx-dark .scene-bg, .chat.fx-dark .chat-shade, .chat.fx-dark .chat-bg { filter: brightness(.025); }
+.chat.fx-dark .scene-bg, .chat.fx-dark .chat-shade, .chat.fx-dark .chat-bg { filter: brightness(0); }
+/* brightness(0), а не .025: при .025 на телефоне проступал белый текст старых сообщений (замечание Виталика 10.12.2026) */
 /* Снег за сообщениями (новогодние серии, «Снег: да»): ниже ленты, нажатия не ловит; в «темноте» гаснет вместе с фоном */
 .snow-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; transition: opacity 2.6s ease; }
-.chat.fx-dark .snow-layer { opacity: .04; }
+.chat.fx-dark .snow-layer { opacity: 0; }
 
 /* Голосовое сообщение – как в Telegram: круглая кнопка, «волна» по громкости записи, длительность и точка «не прослушано» (06.12.2026) */
 .bubble.voice { min-width: 236px; }
