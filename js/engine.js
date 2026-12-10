@@ -42,7 +42,7 @@ export class Engine {
     }
     return {
       scene: this.story.sceneOrder[0], index: 0,
-      flags, trust, time: '', nextTyping: null, bg: '',
+      flags, trust, time: '', nextTyping: null, bg: '', room: null,
       log: [], atChoice: false, ended: null, seq: 0, myReact: {},
     };
   }
@@ -75,7 +75,7 @@ export class Engine {
     this.snapshots.push({
       scene: s.scene, index: s.index, flags: { ...s.flags }, trust: { ...s.trust },
       time: s.time, nextTyping: s.nextTyping, logLen: s.log.length,
-      atChoice: s.atChoice, ended: s.ended, seq: s.seq, bg: s.bg || '', pinned: s.pinned ?? null,
+      atChoice: s.atChoice, ended: s.ended, seq: s.seq, bg: s.bg || '', room: s.room || null, pinned: s.pinned ?? null,
       composing: s.composing ?? null, call: s.call || null, dark: !!s.dark,
     });
     if (this.snapshots.length > MAX_SNAPSHOTS) this.snapshots.shift();
@@ -86,7 +86,7 @@ export class Engine {
     Object.assign(s, {
       scene: snap.scene, index: snap.index, flags: { ...snap.flags }, trust: { ...snap.trust },
       time: snap.time, nextTyping: snap.nextTyping, atChoice: snap.atChoice, ended: snap.ended, seq: snap.seq,
-      bg: snap.bg || '', pinned: snap.pinned ?? null, composing: snap.composing ?? null, call: snap.call || null, dark: !!snap.dark,
+      bg: snap.bg || '', room: snap.room || null, pinned: snap.pinned ?? null, composing: snap.composing ?? null, call: snap.call || null, dark: !!snap.dark,
     });
     s.log.length = snap.logLen;
     // После отката номера сообщений выдаются заново. Убираем то, что было привязано к откатанным сообщениям:
@@ -163,7 +163,10 @@ export class Engine {
 
   makeItem(fields) {
     this.state.seq += 1;
-    return { id: this.state.seq, time: this.state.time || nowTime(), ...fields };
+    const it = { id: this.state.seq, time: this.state.time || nowTime(), ...fields };
+    // сообщение личного чата ([чат Имя]) помнит, в каком чате оно написано
+    if (this.state.room) it.room = this.state.room.title;
+    return it;
   }
 
   // Обработка одной строки сцены. Возвращает: 'next', 'jumped', 'choice' или готовый элемент для ленты
@@ -176,6 +179,7 @@ export class Engine {
       case 'effect': ctx.effects.push(node.name); return 'next';
       case 'vibrate': ctx.vibro.push(node.pattern); return 'next';
       case 'bg': s.bg = node.file; ctx.bgChanged = true; return 'next';
+      case 'room': s.room = node.title ? { title: node.title, sub: node.sub || '' } : null; ctx.roomChanged = true; return 'next';
       case 'call': s.call = { name: node.name, number: node.number }; return 'next';
       case 'transition': ctx.transition = node.text; return 'next';
       // Очистка ленты: метка в журнале, всё до неё больше не рисуется (откат назад её убирает)

@@ -84,7 +84,9 @@ export async function openChat(root, rec, { onExit, onNext }) {
     return a;
   };
   const chatAvaUrl = () => custom.get(CHAT_KEY) || resolve(story.chatAvatar);
-  const headAvatar = () => (story.isGroup
+  // Личный чат внутри истории ([чат Имя · подпись]): своя шапка и своя лента
+  const roomNow = () => engine.state.room || null;
+  const headAvatar = () => (roomNow() ? avaOf(roomNow().title) : story.isGroup
     ? avatar(chatAvaUrl(), story.chatTitle, '#5c6bc0')
     : avaOf(story.others[0] || story.chatTitle));
 
@@ -175,15 +177,27 @@ export async function openChat(root, rec, { onExit, onNext }) {
     const first = sysTexts.find((t) => isJoin(t, n) || isLeave(t, n));
     return !!first && isJoin(first, n);
   }));
+  // Герой, который пишет только в личных чатах ([чат Имя]), в общем чате не состоит (например, «Неизвестный»)
+  const outsiders = (() => {
+    const inGroup = new Set(), inRoom = new Set();
+    let room = '';
+    for (const key of story.sceneOrder) for (const raw of story.scenes[key].items) {
+      const n = raw.t === 'cond' && raw.node ? raw.node : raw;
+      if (n.t === 'room') room = n.title;
+      else if (n.t === 'msg') (room ? inRoom : inGroup).add(n.who);
+    }
+    return new Set([...inRoom].filter((n) => !inGroup.has(n) && n !== story.me));
+  })();
   function membersNow() {
     const sys = engine.state.log.filter((x) => x.t === 'system').map((x) => x.text);
     return story.charOrder.filter((n) => {
+      if (outsiders.has(n)) return false;
       let inChat = !lateJoiners.has(n);
       for (const t of sys) { if (isJoin(t, n)) inChat = true; else if (isLeave(t, n)) inChat = false; }
       return inChat;
     });
   }
-  const idleSub = () => (story.isGroup ? plural('members', membersNow().length) : '');
+  const idleSub = () => (roomNow() ? (roomNow().sub || '') : story.isGroup ? plural('members', membersNow().length) : '');
   const setSub = (text, typing = false) => { subEl.textContent = text; subEl.classList.toggle('typing', typing); };
   setSub(idleSub());
 
@@ -485,10 +499,10 @@ export async function openChat(root, rec, { onExit, onNext }) {
     const runStart = !(prev && prev.t === 'msg' && prev.who === item.who);
     const runEnd = !(next && next.t === 'msg' && next.who === item.who);
     const row = h('div', { class: `row ${item.me ? 'out' : 'in'}${runStart ? ' run-start' : ''}${runEnd ? ' run-end' : ''}${animate ? ' new' : ''}` });
-    if (!item.me && story.isGroup) row.append(runEnd ? msgAva(item.who) : h('div', { class: 'ava spacer' }));
+    if (!item.me && story.isGroup && !item.room) row.append(runEnd ? msgAva(item.who) : h('div', { class: 'ava spacer' }));
 
     const c = char(item.who);
-    const nameEl = (!item.me && story.isGroup && runStart) ? h('div', { class: 'name', style: { color: nameColor(item.who) } }, item.who) : null;
+    const nameEl = (!item.me && story.isGroup && !item.room && runStart) ? h('div', { class: 'name', style: { color: nameColor(item.who) } }, item.who) : null;
     // «Переслано от …» и цитата ответа – над текстом, как в Telegram
     const fwdEl = item.forwarded ? h('div', { class: 'fwd' }, t('forwardedFrom'), h('b', {}, item.forwarded)) : null;
     const replyId = item.reply ?? engine.state.myReply?.[item.id];
@@ -746,6 +760,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
   // Закреп из истории ([закрепить]) или свой (долгое нажатие → «Закрепить»)
   function currentPin() {
     const s = engine.state;
+    if (s.room) return null; // закреп общего чата в личном не показываем
     if (s.myPin === 0) return null; // своё «открепить»
     return s.myPin ?? s.pinned ?? null;
   }
@@ -781,6 +796,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
 
   // ---------- Информация о чате (нажатие на шапку) ----------
   function openChatInfo() {
+    if (roomNow()) { openProfile(roomNow().title); return; }
     if (!story.isGroup) { openProfile(story.others[0]); return; }
     const big = avatar(chatAvaUrl(), story.chatTitle, '#5c6bc0');
     const box = h('div', { class: 'profile' },
@@ -830,7 +846,8 @@ export async function openChat(root, rec, { onExit, onNext }) {
     vanishDone();
     rows.clear();
     list.replaceChildren();
-    titleEl.textContent = emo(story.chatTitle);
+    titleEl.textContent = emo(roomNow() ? roomNow().title : story.chatTitle);
+    refreshHeader();
     const log = rowItems();
     const read = computeRead(log);
     log.forEach((it, i) => { const el = renderItem(it, log[i - 1], log[i + 1], read.has(it.id), false); if (el) list.append(el); });
@@ -860,9 +877,24 @@ export async function openChat(root, rec, { onExit, onNext }) {
   // После метки «очистить чат» рисуется только то, что было после неё
   const visibleLog = () => {
     const log = engine.state.log;
-    for (let i = log.length - 1; i >= 0; i--) if (log[i].t === 'clear') return log.slice(i + 1);
-    return log;
+    const key = roomNow() ? roomNow().title : '';
+    const mine = (arr) => arr.filter((it) => (it.room || '') === key);
+    for (let i = log.length - 1; i >= 0; i--) if (log[i].t === 'clear') return mine(log.slice(i + 1));
+    return mine(log);
   };
+  // Смена чата ([чат Имя] / [чат группа]): новая шапка и лента этого чата, без только что пришедшего сообщения (его добавит appendItem)
+  function switchRoom(skipId) {
+    rows.clear();
+    list.replaceChildren();
+    titleEl.textContent = emo(roomNow() ? roomNow().title : story.chatTitle);
+    refreshHeader();
+    setSub(idleSub());
+    const log = rowItems().filter((it) => it.id !== skipId);
+    const read = computeRead(log);
+    log.forEach((it, i) => { const el = renderItem(it, log[i - 1], log[i + 1], read.has(it.id), false); if (el) list.append(el); });
+    drawPinBar();
+    requestAnimationFrame(() => { scrollDown(false); updateDownBtn(); });
+  }
   const rowItems = () => visibleLog().filter((it) => it.t !== 'react' && it.t !== 'edit' && it.t !== 'clear' && !hiddenBySettings(it));
 
   // Перерисовать одно сообщение на месте (после исправления текста)
@@ -1041,11 +1073,11 @@ export async function openChat(root, rec, { onExit, onNext }) {
   function showTyping(who) {
     return new Promise((resolveP) => {
       const row = h('div', { class: 'row in run-start run-end new typing-row' });
-      if (story.isGroup) row.append(avaOf(who));
+      if (story.isGroup && !roomNow()) row.append(avaOf(who));
       row.append(h('div', { class: 'bubble' }, h('span', { class: 'dots' }, h('i'), h('i'), h('i'))));
       list.append(row);
       scrollDown(true);
-      setSub(story.isGroup ? t('typing', { name: who }) + '…' : t('typing', { name: '' }).trim() + '…', true);
+      setSub((story.isGroup && !roomNow()) ? t('typing', { name: who }) + '…' : t('typing', { name: '' }).trim() + '…', true);
       let finished = false;
       const done = () => {
         if (finished) return;
@@ -1130,6 +1162,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
         more.bgChanged = more.bgChanged || ctx.bgChanged;
         more.transition = more.transition || ctx.transition;
         more.cleared = more.cleared || ctx.cleared;
+        more.roomChanged = more.roomChanged || ctx.roomChanged;
         ctx = more;
       }
     } catch (e) { flashMsg(e.message, 4000); return; }
@@ -1142,7 +1175,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
     try {
       // Переход между сценами: затемнение с местом и временем, фон меняется, пока экран чёрный.
       // Показывается всегда (правило Иры 23.11.2026), даже если заставка серии выключена в настройках.
-      const clearFeed = () => { if (ctx.cleared) { rows.clear(); list.replaceChildren(); drawPinBar(); } };
+      const clearFeed = () => { if (ctx.cleared) { rows.clear(); list.replaceChildren(); drawPinBar(); } if (ctx.roomChanged) switchRoom(ctx.item ? ctx.item.id : 0); };
       if (ctx.transition) {
         await showTransition(ctx.transition, () => {
           clearFeed();

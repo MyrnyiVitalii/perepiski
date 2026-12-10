@@ -296,6 +296,13 @@ function parseSceneLine(line, ln, err) {
       case 'переход': return { t: 'transition', text: arg, line: ln };
       // [очистить чат] – всё, что было в ленте, исчезает (например, после хука «из будущего» история идёт с начала)
       case 'очистить': return { t: 'clear', line: ln };
+      // [чат Неизвестный · был(а) недавно] – открыть личный чат с героем: шапка меняется, лента у личного чата своя.
+      // [чат группа] – вернуться в общий чат (его лента на месте)
+      case 'чат': {
+        const parts = arg.split('·').map((x) => x.trim());
+        const title = /^(группа|общий)?$/i.test(parts[0]) ? '' : parts[0];
+        return { t: 'room', title, sub: parts[1] || '', line: ln };
+      }
       // [закрепить] или [закрепить Аня] – закрепить последнее сообщение; [открепить]
       case 'закрепить': return { t: 'pin', who: arg, line: ln };
       case 'открепить': return { t: 'unpin', line: ln };
