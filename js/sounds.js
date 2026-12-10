@@ -229,6 +229,7 @@ const FILE_SOUNDS = {
   'клавиатура': 'sounds/typing.mp3',
   'реакция': 'sounds/reaction.mp3',
   'вибрация': 'sounds/vibration.mp3',
+  'домофон': 'sounds/domofon.mp3',
   'сердце': 'sounds/heart.mp3',
   'стук': 'sounds/knock.mp3',
   'скрип': 'sounds/creak.mp3',

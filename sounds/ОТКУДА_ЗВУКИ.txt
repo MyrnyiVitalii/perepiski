@@ -52,3 +52,4 @@ steps-stairs.mp3 [звук шаги-лестница] – «Footsteps Walking St
 key.mp3          [звук ключ] – «Key Twist in lock» by KieranKeegan – https://freesound.org/people/KieranKeegan/sounds/418846/
 match.mp3        [звук спичка] – «MatchBox - Strike and Light 03» by JarredGibb – https://freesound.org/people/JarredGibb/sounds/248241/
 pour.mp3         [звук бензин] – «water_bottle_pour_out» by j1987, первые 3,5 с – https://freesound.org/people/j1987/sounds/335759/
+domofon.mp3      [звук домофон] – «intercom, ringing, dial, beep» by golovlev.sound, кусок 21,0–24,0 с, CC0 (выбор Виталика 10.12.2026) – https://freesound.org/people/golovlev.sound/sounds/390197/
