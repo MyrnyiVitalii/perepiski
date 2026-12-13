@@ -36,8 +36,12 @@ async function loadStoryList() {
     const list = await fetch('stories/index.json', { cache: 'no-cache' }).then((r) => r.json());
     // все истории грузим одновременно (без интернета так быстрее открывается)
     const loaded = await Promise.all(list.filter((s) => !isDeleted(s.id, s.v || 1)).map((s) =>
-      loadBundled(s.id, 'stories/' + s.folder, false, s.v || 1).catch((e) => { console.error(e); return null; })));
-    return loaded.filter(Boolean);
+      loadBundled(s.id, 'stories/' + s.folder, false, s.v || 1)
+        .then((r) => { r.date = s.date || ''; r.order = list.indexOf(s); return r; })
+        .catch((e) => { console.error(e); return null; })));
+    // Сначала новые: по дате изменения из index.json («date», ставит обновить_даты_историй.py), без даты – в конце;
+    // одна дата – выше та, что ниже в index.json (следующая серия над прошлой)
+    return loaded.filter(Boolean).sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : b.order - a.order));
   } catch (e) {
     return [];
   }
