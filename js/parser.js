@@ -112,7 +112,7 @@ export function parseStory(text) {
       if (!m) { err(ln, 'У кнопки выбора нет перехода: нужно «? текст -> сцена»'); continue; }
       let last = scene.items[scene.items.length - 1];
       if (!last || last.t !== 'choice') { last = { t: 'choice', options: [], line: ln }; push(last); }
-      if (last.options.length >= 3) err(ln, 'Больше 3 кнопок выбора подряд');
+      if (last.options.length >= 4) err(ln, 'Больше 4 кнопок выбора подряд');
       // «Текст кнопки (пояснение)» – пояснение в скобках показывается мелко под кнопкой
       let label = m[1], desc = '';
       const pm = label.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
