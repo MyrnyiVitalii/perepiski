@@ -1113,6 +1113,9 @@ export async function openChat(root, rec, { onExit, onNext }) {
         // экран медленно темнеет, виден только последний пузырь
         const last = list.lastElementChild;
         if (last) last.classList.add('fx-keep');
+        // [эффект темнота] прямо перед [конец …]: последней уже стоит табличка конца – светлым оставляем
+        // и сообщение перед ней (последний ответ Иры «Нет в сети» в финале «Светлого», Виталик 18.12.2026)
+        if (last && last.classList.contains('endcard') && last.previousElementSibling) last.previousElementSibling.classList.add('fx-keep');
         chat.classList.add('fx-dark');
         // запоминаем: после перезагрузки страницы конец серии остаётся тёмным
         engine.state.dark = true; save();
