@@ -1,0 +1,17 @@
+{
+ "Ира.jpg": "../zevinsk-common/ira.jpg",
+ "Злата.jpg": "../zevinsk-common/zlata.jpg",
+ "Карина.jpg": "../zevinsk-common/karina.jpg",
+ "Марк.jpg": "../zevinsk-common/mark.jpg",
+ "Тёма.jpg": "../zevinsk-common/tema.jpg",
+ "Соня.jpg": "../zevinsk-common/sonya.jpg",
+ "автобус.jpg": "../zevinsk-common/bus.jpg",
+ "фон_темнота.jpg": "../zevinsk-common/bg_dark_moon.jpg",
+ "фон_церковь_внутри_ночь.jpg": "../zevinsk-common/bg_church_inside_night.jpg",
+ "фон_церковь.jpg": "../zevinsk-common/bg_church.jpg",
+ "фон_чёрный.jpg": "../zevinsk-common/bg_black.jpg",
+ "фон_автобус_день.jpg": "../zevinsk-common/bg_bus_day.jpg",
+ "замок_с_цифрами.jpg": "../zevinsk-common/code_lock.jpg",
+ "окно_брат.jpg": "../zevinsk-common/window_brother.jpg",
+ "табличка.jpg": "../zevinsk-common/sign.jpg"
+}
