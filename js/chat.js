@@ -490,6 +490,13 @@ export async function openChat(root, rec, { onExit, onNext }) {
         engine.state.dark = false; save();
         chat.classList.remove('fx-dark');
       };
+      // [конец -] – конец без надписи: в темноте виден только последний ответ, нажатие по экрану выводит в чат
+      // (финал «Светлого»: последним остаётся «Нет в сети», без слова «Конец», Виталик 18.12.2026)
+      if (item.title === '-') {
+        return h('div', { class: 'endcard end-exit end-silent fx-keep' + (animate ? ' new' : '') },
+          rec.next ? h('div', { class: 'end-btns col' },
+            h('button', { type: 'button', class: 'primary', onclick: () => onNext && onNext(rec.next) }, t('nextEpisode'))) : null);
+      }
       return h('div', { class: 'endcard end-exit fx-keep' + (animate ? ' new' : ''), role: 'button', tabindex: '0', onclick: exitDark },
         h('div', { class: 'end-big' }, text),
         rec.next ? h('div', { class: 'end-btns col' },
@@ -1097,6 +1104,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
 
   // ---------- Эффекты и надписи ----------
   // Эффекты. Возвращает обещание: долгие эффекты («стук в экран», «темнота») держат экран, пока не закончатся
+  let darkAt = 0; // когда включилась темнота (для выхода по нажатию после [конец -])
   function runEffects(names) {
     const waits = [];
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1117,6 +1125,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
         // и сообщение перед ней (последний ответ Иры «Нет в сети» в финале «Светлого», Виталик 18.12.2026)
         if (last && last.classList.contains('endcard') && last.previousElementSibling) last.previousElementSibling.classList.add('fx-keep');
         chat.classList.add('fx-dark');
+        darkAt = performance.now();
         // запоминаем: после перезагрузки страницы конец серии остаётся тёмным
         engine.state.dark = true; save();
         waits.push(sleep(3000));
@@ -1269,6 +1278,15 @@ export async function openChat(root, rec, { onExit, onNext }) {
   }
   attachTap(feed);
   attachTap(bottom);
+  // Тёмный экран после [конец -]: нажатие в любом месте выводит в обычный чат.
+  // Нажатие, которое само включило темноту (его click приходит следом), не считаем: первые 1,5 с не выходим
+  chat.addEventListener('click', (e) => {
+    if (!engine.state.dark || e.target.closest('button')) return;
+    if (performance.now() - darkAt < 1500) return;
+    if (!list.querySelector('.endcard.end-silent')) return;
+    engine.state.dark = false; save();
+    chat.classList.remove('fx-dark');
+  });
   attachGestures();
   top.addEventListener('pointerdown', unlockAudio);
 

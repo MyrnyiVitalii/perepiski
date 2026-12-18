@@ -161,6 +161,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .endcard .end-big { color: #ff3b30; text-shadow: 0 0 10px rgba(255, 40, 30, .45); }
 .endcard.end-exit { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .chat.fx-dark .endcard.end-exit { border: 1.5px solid rgba(255, 59, 48, .55); }
+.endcard.end-silent, .chat.fx-dark .endcard.end-silent { border: 0; background: none; box-shadow: none; padding: 0; margin: 0 auto; min-height: 0; }
 .chat.fx-dark .endcard .end-big { animation: end-pulse 1.8s ease-in-out infinite; }
 @keyframes end-pulse {
   0%, 100% { transform: scale(1); opacity: .85; text-shadow: 0 0 8px rgba(255, 40, 30, .35); }
