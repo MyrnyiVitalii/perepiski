@@ -12,6 +12,10 @@
  "фон_чёрный.jpg": "../zevinsk-common/bg_black.jpg",
  "фон_автобус_день.jpg": "../zevinsk-common/bg_bus_day.jpg",
  "замок_с_цифрами.jpg": "../zevinsk-common/code_lock.jpg",
- "окно_брат.jpg": "../zevinsk-common/window_brother.jpg",
- "табличка.jpg": "../zevinsk-common/sign.jpg"
+ "табличка.jpg": "../zevinsk-common/sign.jpg",
+ "книга_горит.jpg": "../zevinsk-common/book_burning.jpg",
+ "щель.jpg": "../zevinsk-common/door_crack_inside.jpg",
+ "ладони_на_стёклах.jpg": "../zevinsk-common/bus_hands.jpg",
+ "колокол_с_птицей.jpg": "../zevinsk-common/bell_bird.jpg",
+ "кораблик.jpg": "../zevinsk-common/paper_boat.jpg"
 }
