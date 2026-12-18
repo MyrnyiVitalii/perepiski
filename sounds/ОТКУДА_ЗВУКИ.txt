@@ -53,3 +53,11 @@ key.mp3          [звук ключ] – «Key Twist in lock» by KieranKeegan �
 match.mp3        [звук спичка] – «MatchBox - Strike and Light 03» by JarredGibb – https://freesound.org/people/JarredGibb/sounds/248241/
 pour.mp3         [звук бензин] – «water_bottle_pour_out» by j1987, первые 3,5 с – https://freesound.org/people/j1987/sounds/335759/
 domofon.mp3      [звук домофон] – «intercom, ringing, dial, beep» by golovlev.sound, кусок 21,0–24,0 с, CC0 (выбор Виталика 10.12.2026) – https://freesound.org/people/golovlev.sound/sounds/390197/
+
+Серия 6 «Светлого» (выбор Виталика 18.12.2026), все с Freesound, CC0 (варианты и полные записи – Звуки_на_выбор\Серия_6):
+fire.mp3         [звук огонь] – «Fire Crackle and Flames 002» – https://freesound.org/s/363092/ (кусок 2–6 с)
+knock-crowd.mp3  [звук стук-толпа] – смесь трёх записей: «Door pounding - increasing intensity» by jhumbucker (https://freesound.org/s/250539/), «Loud Knocking-Banging Interior Room Door.wav» by yitibit (https://freesound.org/s/402441/), «SeriesofDoorPounding.mp3» by shelbyshark (https://freesound.org/s/444701/)
+crowd-run.mp3    [звук толпа] – «R11-15-Multiple People Running.wav» by craigsmith – https://freesound.org/s/480428/ (кусок 30–34 с)
+cheer.mp3        [звук радость] – «100 STUDENTS CHEERING» by Robo9418 – https://freesound.org/s/736924/ (кусок 2–6 с)
+siren.mp3        [звук сирена] – «AMB_Siren_Police_Approach_001.wav» – https://freesound.org/s/159738/ (кусок 15,5–22,5 с)
+birds.mp3        [звук птицы] – «birds singing in the garden» – https://freesound.org/s/509935/ (кусок 5–10 с)
