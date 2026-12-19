@@ -157,7 +157,7 @@ export function parseStory(text) {
     const node = parseSceneLine(line, ln, err);
     if (!node) continue;
     push(node);
-    lastMsg = node.t === 'msg' ? node : (node.t === 'cond' && node.node.t === 'msg' ? node.node : null);
+    lastMsg = (node.t === 'msg' || node.t === 'author') ? node : (node.t === 'cond' && node.node.t === 'msg' ? node.node : null);
   }
 
   // ---- Проверки и доводка ----
@@ -260,6 +260,9 @@ function parseSceneLine(line, ln, err) {
       case 'время': return { t: 'time', value: arg, line: ln };
       case 'дата': return { t: 'date', text: arg, line: ln };
       case 'система': return { t: 'system', text: arg, line: ln };
+      // [автор Текст…] – «слова автора»: одно большое сообщение без отправителя (история хозяина в «Новогоднем доме» 3,
+      // Виталик 19.12.2026). Новые абзацы – строками «| текст», пустой абзац – строка «|»
+      case 'автор': return { t: 'author', text: arg, line: ln };
       // [звонок Мама ❤️ · 1986] – входящий звонок сверху экрана, как на iPhone: имя, номер, вибрация.
       // Следующий выбор показывается кнопками звонка: 1-й вариант – зелёная «принять», 2-й – красная «отклонить».
       case 'звонок': {

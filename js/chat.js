@@ -512,6 +512,10 @@ export async function openChat(root, rec, { onExit, onNext }) {
     if (item.t === 'date' || item.t === 'system') {
       return h('div', { class: 'sys' + (animate ? ' new' : '') }, rich(item.text));
     }
+    // «слова автора» ([автор …]): одно большое сообщение без отправителя, во всю ширину ленты
+    if (item.t === 'author') {
+      return h('div', { class: 'sys author' + (animate ? ' new' : ''), 'data-author': String(item.id) }, rich(item.text));
+    }
     if (item.t === 'voice') return outVoiceEl(item, animate);
     if (item.t === 'end') {
       // Конец серии – одна надпись, без кнопок «Начать заново» и «К историям» (просьба Виталика 02.12.2026).
@@ -1005,6 +1009,17 @@ export async function openChat(root, rec, { onExit, onNext }) {
     if (item.t === 'msg') play(item.me ? 'отправка' : 'уведомление', { auto: true });
     if (item.t === 'end') { saveCarry(); play('финал'); }
     if (item.t === 'system') { drawPinBar(); if (!subEl.classList.contains('typing')) setSub(idleSub()); }
+    // длинные «слова автора» показываем с начала: лента встаёт на верх сообщения, дальше Ира листает сама
+    if (item.t === 'author' && el) {
+      stick = false;
+      autoUntil = performance.now() + 700;
+      // место считаем по offsetTop, а не по getBoundingClientRect: в момент появления сообщение ещё «всплывает»
+      // (анимация pop сжимает его на 3%), и у высокого текста верх съезжал на ~34 px – первая строка пряталась
+      let top = -8;
+      for (let n = el; n && n !== feed; n = n.offsetParent) top += n.offsetTop;
+      feed.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      return;
+    }
     scrollDown(true);
   }
 

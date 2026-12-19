@@ -143,6 +143,11 @@ img { -webkit-user-drag: none; user-select: none; }
 .sys { align-self: center; max-width: 86%; margin: 8px auto; padding: 4px 11px; border-radius: 13px; text-align: center;
   font-size: .82em; background: var(--sys-bg); color: var(--sys-text); }
 .sys.new { animation: pop .26s ease-out both; }
+/* «слова автора» ([автор …]) – одно большое сообщение без отправителя: как пузырь, но по центру и во всю ширину */
+.sys.author { align-self: stretch; max-width: min(94%, 520px); margin: 10px auto 12px; padding: 13px 15px 14px; border-radius: var(--r);
+  text-align: left; font-size: 1em; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--in-bg); color: var(--in-text); opacity: var(--bubble-opacity); }
+.sys.author.new { animation: pop .3s ease-out both; }
 
 /* «печатает…» */
 .typing-row .bubble { padding: 11px 14px; }
