@@ -121,7 +121,10 @@ export async function openChat(root, rec, { onExit, onNext }) {
   root.replaceChildren(chat);
   paintChatBg(bgLayer);
   // «Снег: да» в шапке истории – за сообщениями падает снег (новогодние серии, Виталик 08.12.2026)
-  if (/^(да|yes|1)$/i.test(String(story.snow || '').trim())) chat.insertBefore(snowLayer(() => engine.state.time), top);
+  // «Снег: обычный» – ровный спокойный снег без метели, не зависит от часов (Виталик 19.12.2026, «Новогодний дом»: «слишком сильный, как метель»)
+  const snowMode = String(story.snow || '').trim().toLowerCase();
+  if (/^(да|yes|1)$/.test(snowMode)) chat.insertBefore(snowLayer(() => engine.state.time), top);
+  else if (/^(обычный|спокойный|тихий)$/.test(snowMode)) chat.insertBefore(snowLayer(null), top); // snowLevel без времени = 0.3
   useSoundSet(story.soundSet); // «Звуки: плата» – свой набор звуков сериала; без строки – общие звуки
 
   let sceneFront = sceneA, sceneCur = null;
