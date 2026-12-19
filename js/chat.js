@@ -326,12 +326,45 @@ export async function openChat(root, rec, { onExit, onNext }) {
     return img;
   }
 
+  // Видео – кружочком, как видеосообщение в Telegram: само играет без звука по кругу, пока видно на экране,
+  // белое кольцо – сколько прошло, внизу – сколько осталось; тап – кружок больше и с начала, второй тап – обратно
+  let vnoteSeen = null;
+  function vnoteWatch(box) {
+    if (!('IntersectionObserver' in window)) { box._play(); return; }
+    vnoteSeen = vnoteSeen || new IntersectionObserver((list) => {
+      for (const e of list) e.isIntersecting ? e.target._play() : e.target._pause();
+    }, { threshold: 0.4 });
+    vnoteSeen.observe(box);
+  }
   function videoEl(file) {
     const url = resolve(file);
     if (!url) return h('div', { class: 'photo-missing' }, `${t('video')}: ${file}`);
-    const v = h('video', { src: url + '#t=0.1', muted: true, playsinline: true, preload: 'metadata' });
-    v.addEventListener('loadedmetadata', () => { if (nearBottom()) scrollDown(false); });
-    return h('div', { class: 'video-box', onclick: () => viewer(url, true) }, v, h('div', { class: 'play-icon' }, '▶'));
+    const v = h('video', { src: url, muted: true, playsinline: true, 'webkit-playsinline': true, loop: true, preload: 'metadata' });
+    v.muted = true; v.defaultMuted = true;
+    const ring = h('div', { class: 'vnote-ring', html:
+      '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48.5" pathLength="100"/></svg>' });
+    const left = h('span', { class: 'vnote-time' }, '0:00');
+    const box = h('div', { class: 'video-box vnote' }, v, ring, left);
+    const arc = ring.querySelector('circle');
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    let raf = 0;
+    const tick = () => {
+      const d = v.duration || 0;
+      if (d) { arc.style.strokeDashoffset = 100 - (v.currentTime / d) * 100; left.textContent = fmt(Math.max(0, d - v.currentTime)); }
+      raf = v.paused ? 0 : requestAnimationFrame(tick);
+    };
+    box._play = () => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+    box._pause = () => v.pause();
+    v.addEventListener('play', () => { if (!raf) raf = requestAnimationFrame(tick); });
+    v.addEventListener('loadedmetadata', () => { left.textContent = fmt(v.duration || 0); if (nearBottom()) scrollDown(false); });
+    box.addEventListener('click', () => {
+      box.classList.toggle('big');
+      v.currentTime = 0;
+      box._play();
+      if (nearBottom()) setTimeout(() => scrollDown(true), 260);
+    });
+    vnoteWatch(box);
+    return box;
   }
 
   // ---------- Голосовое сообщение ----------
@@ -518,8 +551,14 @@ export async function openChat(root, rec, { onExit, onNext }) {
 
     if (item.kind === 'sticker') {
       row.append(h('div', { class: 'sticker' }, nameEl, imgEl(item.file), metaEl(item, read)));
-    } else if (item.kind === 'photo' || item.kind === 'video') {
-      const media = item.kind === 'photo' ? imgEl(item.file, item) : videoEl(item.file);
+    } else if (item.kind === 'video') {
+      // кружочек без пузыря; подпись (если есть) – отдельным пузырём под ним
+      const s = h('div', { class: 'sticker vnote-msg' }, nameEl, fwdEl, qEl, videoEl(item.file));
+      if (text) s.append(h('div', { class: 'bubble vnote-cap' }, h('div', { class: 'text' }, rich(text, item.id), metaEl(item, read))));
+      else s.append(metaEl(item, read));
+      row.append(s);
+    } else if (item.kind === 'photo') {
+      const media = imgEl(item.file, item);
       const b = h('div', { class: 'bubble photo' + (text ? '' : ' no-caption') }, nameEl, fwdEl, qEl, media);
       if (text) b.append(h('div', { class: 'caption text' }, rich(text, item.id), metaEl(item, read)));
       else b.append(metaEl(item, read));
