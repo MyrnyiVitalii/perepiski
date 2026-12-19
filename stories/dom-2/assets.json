@@ -6,7 +6,8 @@
  "чат.jpg": "../dom-common/ava_chat.jpg",
  "кухня_темно.jpg": "../dom-common/bg_kitchen_dark.jpg",
  "детская.jpg": "../dom-common/nursery.jpg",
- "фронталка.jpg": "../dom-common/front_camera.jpg",
  "огонь_на_кровати.jpg": "../dom-common/sparkler_bed.jpg",
- "лестница.mp4": "../dom-common/stairs.mp4"
+ "лестница.mp4": "../dom-common/stairs.mp4",
+ "шкаф_щель.jpg": "../dom-common/wardrobe_gap.jpg",
+ "двор.jpg": "../dom-common/yard.jpg"
 }
