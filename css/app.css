@@ -671,6 +671,8 @@ button.back-to-choices svg { width: 24px; height: 24px; }
 .chat.fx-dark .top, .chat.fx-dark .bottom, .chat.fx-dark .pin-bar, .chat.fx-dark .scene-bg, .chat.fx-dark .chat-shade, .chat.fx-dark .chat-bg { filter: brightness(0); opacity: 0; transition: filter 2.6s ease, opacity 2.6s ease; }
 /* visibility: hidden через 2,7 с (у шапки, низа и фонов – opacity 0) – запасной замок: всё, кроме последнего сообщения, исчезает совсем, даже если телефон не погасил его фильтром (Виталик 11.12.2026: «всё ещё не чёрный экран», в Chrome на компьютере не повторяется) */
 .chat.fx-dark { background: #000; }
+/* «темнота-выбор»: в темноте остаются видны две кнопки выбора (концовка «Новогоднего дома», 19.12.2026) */
+.chat.fx-dark.fx-dark-choices .bottom { filter: none; opacity: 1; background: transparent; }
 /* brightness(0), а не .025: при .025 на телефоне проступал белый текст старых сообщений (замечание Виталика 10.12.2026) */
 /* Снег за сообщениями (новогодние серии, «Снег: да»): ниже ленты, нажатия не ловит; в «темноте» гаснет вместе с фоном */
 .snow-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; transition: opacity 2.6s ease; }

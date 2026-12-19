@@ -861,6 +861,7 @@ export async function openChat(root, rec, { onExit, onNext }) {
     applySceneBg(true);
     // «темнота» в конце серии держится и после перерисовки или перезагрузки страницы
     chat.classList.toggle('fx-dark', !!engine.state.dark);
+    chat.classList.toggle('fx-dark-choices', engine.state.dark === 'choices');
     if (engine.state.dark) {
       const rowsEls = list.querySelectorAll('.row, .endcard');
       const tail = [...rowsEls].slice(-2);
@@ -1117,8 +1118,18 @@ export async function openChat(root, rec, { onExit, onNext }) {
           for (let i = 0; i < 3; i++) { await sleep(i ? 1500 : 400); play('стук-медленно'); shake(); vibrate([140]); }
           await sleep(1800);
         })());
+      } else if (n.startsWith('темнота-выбор')) {
+        // концовка мини-сериала с голосованием («Новогодний дом», Виталик 19.12.2026): экран темнеет,
+        // видны только последнее сообщение и две кнопки выбора – Ира показывает их зрителям и не нажимает
+        const last = list.lastElementChild;
+        if (last) last.classList.add('fx-keep');
+        chat.classList.add('fx-dark', 'fx-dark-choices');
+        darkAt = performance.now();
+        engine.state.dark = 'choices'; save();
+        waits.push(sleep(3000));
       } else if (n.startsWith('темнот')) {
         // экран медленно темнеет, виден только последний пузырь
+        chat.classList.remove('fx-dark-choices');
         const last = list.lastElementChild;
         if (last) last.classList.add('fx-keep');
         // [эффект темнота] прямо перед [конец …]: последней уже стоит табличка конца – светлым оставляем
