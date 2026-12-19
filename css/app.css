@@ -673,6 +673,7 @@ button.back-to-choices svg { width: 24px; height: 24px; }
 .chat.fx-dark { background: #000; }
 /* «темнота-выбор»: в темноте остаются видны две кнопки выбора (концовка «Новогоднего дома», 19.12.2026) */
 .chat.fx-dark.fx-dark-choices .bottom { filter: none; opacity: 1; background: transparent; }
+.chat.fx-dark.fx-dark-choices .bottom .choice { pointer-events: none; cursor: default; }
 /* brightness(0), а не .025: при .025 на телефоне проступал белый текст старых сообщений (замечание Виталика 10.12.2026) */
 /* Снег за сообщениями (новогодние серии, «Снег: да»): ниже ленты, нажатия не ловит; в «темноте» гаснет вместе с фоном */
 .snow-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; transition: opacity 2.6s ease; }

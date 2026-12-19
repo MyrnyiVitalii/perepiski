@@ -1245,6 +1245,8 @@ export async function openChat(root, rec, { onExit, onNext }) {
   }
 
   function choose(i, typed) {
+    // «темнота-выбор»: последние две кнопки – только показать зрителям, нажать нельзя, чтобы не пропали (Виталик 19.12.2026)
+    if (engine.state.dark === 'choices') return;
     if (gone || typing || busy || vanishWait) return;
     { const hid = closedHidden(); if (hid) { nudgeHidden(hid); return; } }
     const ctx = engine.choose(i, typed);
