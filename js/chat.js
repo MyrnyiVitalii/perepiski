@@ -514,7 +514,10 @@ export async function openChat(root, rec, { onExit, onNext }) {
     }
     // «слова автора» ([автор …]): одно большое сообщение без отправителя, во всю ширину ленты
     if (item.t === 'author') {
-      return h('div', { class: 'sys author' + (animate ? ' new' : ''), 'data-author': String(item.id) }, rich(item.text));
+      // первая строка целиком в **звёздочках** – подпись по центру («История хозяина»), остальное – текст
+      const m = /^\*\*([^*\n]+)\*\*\n+/.exec(item.text);
+      return h('div', { class: 'sys author' + (animate ? ' new' : ''), 'data-author': String(item.id) },
+        m ? h('div', { class: 'author-title' }, m[1]) : null, rich(m ? item.text.slice(m[0].length) : item.text));
     }
     if (item.t === 'voice') return outVoiceEl(item, animate);
     if (item.t === 'end') {

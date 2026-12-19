@@ -148,6 +148,7 @@ img { -webkit-user-drag: none; user-select: none; }
   text-align: left; font-size: 1em; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere;
   background: var(--in-bg); color: var(--in-text); opacity: var(--bubble-opacity); }
 .sys.author.new { animation: pop .3s ease-out both; }
+.sys.author .author-title { text-align: center; font-weight: 700; font-size: 1.08em; letter-spacing: .02em; margin-bottom: 12px; }
 
 /* «печатает…» */
 .typing-row .bubble { padding: 11px 14px; }
